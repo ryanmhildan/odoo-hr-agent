@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+node_modules/
+.env
+
+# Data Docker lokal (database Odoo, filestore)
+data/
+
+# Catatan pribadi & pengaturan lokal (tidak untuk publik)
+PENJELASAN_INTERVIEW.md
+PROMPT_AWAL.md
+CLAUDE.md
+.claude/

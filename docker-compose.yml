@@ -1,0 +1,39 @@
+# Odoo 19 Community + PostgreSQL 16 untuk pengembangan lokal.
+# Jalankan: docker compose up -d   lalu buka http://localhost:8069
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # Sengaja tidak membuka port ke host: hanya Odoo yang boleh bicara ke database.
+    restart: unless-stopped
+
+  odoo:
+    image: odoo:19.0
+    depends_on:
+      - db
+    # Hanya bisa diakses dari komputer ini (127.0.0.1), tidak dari jaringan lain.
+    ports:
+      - "127.0.0.1:8069:8069"
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: ${POSTGRES_PASSWORD}
+    # Variabel LLM dan password uji dibaca modul hr_agent dan skrip seed.
+    env_file: .env
+    volumes:
+      - odoo-data:/var/lib/odoo          # filestore & sesi
+      - ./config:/etc/odoo               # odoo.conf
+      - ./addons:/mnt/extra-addons       # modul kustom (hr_agent)
+      - ./scripts:/mnt/scripts:ro        # skrip seed, dijalankan lewat odoo shell
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # agar container bisa memanggil Ollama & RAG di Windows
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  odoo-data:
