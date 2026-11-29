@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Setiap user hanya bisa melihat dan memutuskan usulan miliknya sendiri. -->
+    <record id="aturan_usulan_milik_sendiri" model="ir.rule">
+        <field name="name">HR Agent: usulan milik sendiri</field>
+        <field name="model_id" ref="model_hr_agent_usulan"/>
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+</odoo>

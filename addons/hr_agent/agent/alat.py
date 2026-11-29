@@ -1,0 +1,259 @@
+"""Tool yang bisa dipanggil agent.
+
+Aturan yang berlaku untuk SEMUA tool:
+1. `env` yang diterima adalah env milik user yang login (request.env), tidak pernah
+   `sudo()`. Grup dan record rules Odoo berlaku. Kalau user tidak berhak, Odoo
+   melempar AccessError dan loop agent meneruskannya ke LLM sebagai penolakan.
+2. Tool baca langsung jalan. Tool tulis (ajukan_cuti) TIDAK mengubah data. Tool itu
+   hanya membuat usulan yang harus dikonfirmasi user lewat tombol di layar.
+3. Yang dikembalikan hanya field yang memang dibutuhkan untuk menjawab, bukan seluruh record.
+"""
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from typing import Callable
+
+import requests
+
+from odoo.exceptions import UserError
+
+from . import konfigurasi as k
+
+STATUS_CUTI = {"confirm": "menunggu persetujuan", "validate1": "menunggu persetujuan kedua",
+               "validate": "disetujui"}
+
+
+@dataclass
+class Alat:
+    nama: str
+    deskripsi: str
+    parameter: dict          # JSON Schema (subset yang didukung Ollama dan Gemini)
+    fungsi: Callable
+    mengubah_data: bool = False
+    bidang_tanggal: tuple = ()  # parameter berformat YYYY-MM-DD, dicek oleh validator di loop
+
+    def skema(self) -> dict:
+        return {"name": self.nama, "description": self.deskripsi, "parameters": self.parameter}
+
+
+def _objek(properti: dict | None = None, wajib: list | None = None) -> dict:
+    return {"type": "object", "properties": properti or {}, "required": wajib or []}
+
+
+def _karyawan_saya(env):
+    karyawan = env.user.employee_id
+    if not karyawan:
+        raise UserError("Akun Anda belum terhubung dengan data karyawan di Odoo.")
+    return karyawan
+
+
+def _tgl(dt: datetime) -> str:
+    """Datetime UTC dari Odoo -> tanggal di zona waktu Jakarta."""
+    return (dt + timedelta(hours=7)).date().isoformat()
+
+
+# ---------------------------------------------------------------- tool baca
+
+def profil_saya(env):
+    emp = _karyawan_saya(env)
+    return {
+        "nama": emp.name,
+        "jabatan": emp.job_title or emp.job_id.name,
+        "departemen": emp.department_id.name,
+        "atasan_langsung": emp.parent_id.name,
+        "penyetuju_cuti": emp.leave_manager_id.name or "Tim HR",
+        "email_kerja": emp.work_email,
+    }
+
+
+def sisa_cuti(env):
+    emp = _karyawan_saya(env)
+    jenis_berjatah = env["hr.leave.type"].with_context(employee_id=emp.id).search([("requires_allocation", "=", True)])
+    saldo, kalimat = [], []
+    for jenis in jenis_berjatah:
+        sisa = jenis.max_leaves - jenis.leaves_taken
+        menunggu = round(sisa - jenis.virtual_remaining_leaves, 2)
+        # Kalimat fakta dirangkai kode, karena model kecil sering keliru memilih
+        # angka "sisa" yang mana (sisa resmi vs sisa jika pengajuan disetujui).
+        teks = f"{jenis.name}: jatah {jenis.max_leaves:g} hari, sudah diambil {jenis.leaves_taken:g}, sisa {sisa:g} hari"
+        if menunggu:
+            teks += (f"; {menunggu:g} hari sedang menunggu persetujuan, jadi sisa menjadi "
+                     f"{jenis.virtual_remaining_leaves:g} hari jika pengajuan itu disetujui")
+        kalimat.append(teks + ".")
+        saldo.append({
+            "jenis_cuti": jenis.name,
+            "jatah": jenis.max_leaves,
+            "sudah_diambil": jenis.leaves_taken,
+            "sisa": sisa,
+            "sedang_menunggu_persetujuan": menunggu,
+            "sisa_jika_pengajuan_disetujui": jenis.virtual_remaining_leaves,
+        })
+    tanpa_jatah = env["hr.leave.type"].search([("requires_allocation", "=", False)]).mapped("name")
+    pengajuan = env["hr.leave"].search([
+        ("employee_id", "=", emp.id), ("state", "in", list(STATUS_CUTI)),
+        ("request_date_to", ">=", k.hari_ini()),
+    ], order="request_date_from")
+    return {
+        "ringkasan": " ".join(kalimat) or "Belum punya jatah cuti berjatah tahun ini.",
+        "saldo_cuti_berjatah": saldo,
+        "jenis_cuti_tanpa_jatah": tanpa_jatah,
+        "pengajuan_mendatang": [{
+            "jenis_cuti": c.holiday_status_id.name, "mulai": str(c.request_date_from),
+            "selesai": str(c.request_date_to), "jumlah_hari": c.number_of_days,
+            "status": STATUS_CUTI.get(c.state, c.state),
+        } for c in pengajuan],
+    }
+
+
+def daftar_cuti(env, tanggal_mulai, tanggal_selesai, departemen=None):
+    mulai, selesai = date.fromisoformat(tanggal_mulai), date.fromisoformat(tanggal_selesai)
+    if selesai < mulai:
+        raise UserError("tanggal_selesai tidak boleh sebelum tanggal_mulai.")
+    if (selesai - mulai).days > 62:
+        raise UserError("Rentang tanggal maksimal 2 bulan.")
+    # Kalender cuti Odoo. Untuk karyawan biasa, Odoo sendiri menyembunyikan JENIS cuti
+    # orang lain (privasi, misalnya cuti sakit). Kita hanya memakai field yang Odoo izinkan.
+    domain = [
+        # Kalender ini ikut memuat cuti yang DITOLAK/dibatalkan, jadi status wajib disaring.
+        ("state", "in", list(STATUS_CUTI)),
+        ("start_datetime", "<=", datetime.combine(selesai, time.max) - timedelta(hours=7)),
+        ("stop_datetime", ">=", datetime.combine(mulai, time.min) - timedelta(hours=7)),
+    ]
+    if departemen:
+        domain.append(("department_id.name", "ilike", departemen))
+    baris = env["hr.leave.report.calendar"].search(domain, order="start_datetime", limit=50)
+    return {
+        "rentang": f"{mulai.isoformat()} s/d {selesai.isoformat()}",
+        "jumlah": len(baris),
+        "cuti": [{
+            "keterangan": b.name,  # berisi nama (+ jenis cuti jika user berhak melihatnya) dan lamanya
+            "karyawan": b.employee_id.name,
+            "departemen": b.department_id.name,
+            "mulai": _tgl(b.start_datetime),
+            "selesai": _tgl(b.stop_datetime),
+            "status": STATUS_CUTI.get(b.state, b.state),
+        } for b in baris],
+    }
+
+
+def cari_karyawan(env, nama=None, departemen=None, jabatan=None):
+    domain = []
+    if nama:
+        domain.append(("name", "ilike", nama))
+    if departemen:
+        domain.append(("department_id.name", "ilike", departemen))
+    if jabatan:
+        domain.append(("job_title", "ilike", jabatan))
+    if not domain:
+        raise UserError("Isi minimal salah satu: nama, departemen, atau jabatan.")
+    # hr.employee.public = direktori karyawan versi Odoo untuk semua user:
+    # hanya data kerja (jabatan, departemen, atasan), tanpa data pribadi atau gaji.
+    hasil = env["hr.employee.public"].search(domain, limit=15, order="name")
+    return {"jumlah": len(hasil), "karyawan": [{
+        "nama": e.name, "jabatan": e.job_title, "departemen": e.department_id.name,
+        "atasan": e.parent_id.name, "kepala_departemen": e.department_id.manager_id.name,
+        "email_kerja": e.work_email, "telepon_kerja": e.work_phone,
+    } for e in hasil]}
+
+
+def tanya_kebijakan(env, pertanyaan, penyedia=None):
+    # Peran untuk Asisten HR (RAG) diturunkan dari grup Odoo user yang login, bukan dipilih user.
+    # Dokumen berlabel "hr" berisi struktur gaji; di Odoo 19 gaji hanya terbuka untuk
+    # HR Administrator, jadi aturan yang sama dipakai di sini.
+    peran = "hr" if env.user.has_group("hr.group_hr_manager") else "karyawan"
+    try:
+        r = requests.post(f"{k.rag_url()}/api/tanya", timeout=k.BATAS_WAKTU_LLM,
+                          json={"pertanyaan": pertanyaan, "peran": peran, "penyedia": penyedia})
+        r.raise_for_status()
+    except requests.RequestException as e:
+        raise UserError(f"Layanan kebijakan HR (RAG) tidak bisa dihubungi: {e}") from e
+    data = r.json()
+    return {
+        "jawaban": data.get("jawaban"),
+        "tidak_ditemukan_di_dokumen": data.get("ditolak", False),
+        "sumber": [f"[{s['nomor']}] {s['judul']} ({s['nomor_dokumen']}), {s['bagian']}" for s in data.get("sumber", [])],
+    }
+
+
+# ---------------------------------------------------------------- tool tulis (lewat konfirmasi)
+
+class _BatalkanUjiCoba(Exception):
+    pass
+
+
+def ajukan_cuti(env, jenis_cuti, tanggal_mulai, tanggal_selesai, alasan=None):
+    emp = _karyawan_saya(env)
+    jenis = env["hr.leave.type"].search([("name", "=ilike", jenis_cuti.strip())], limit=1)
+    if not jenis:
+        pilihan = ", ".join(env["hr.leave.type"].search([]).mapped("name"))
+        raise UserError(f"Jenis cuti '{jenis_cuti}' tidak ada. Pilihan: {pilihan}.")
+    mulai, selesai = date.fromisoformat(tanggal_mulai), date.fromisoformat(tanggal_selesai)
+    if selesai < mulai:
+        raise UserError("tanggal_selesai tidak boleh sebelum tanggal_mulai.")
+    if mulai < k.hari_ini():
+        raise UserError("Cuti untuk tanggal yang sudah lewat tidak bisa diajukan lewat asisten.")
+
+    nilai = {"employee_id": emp.id, "holiday_status_id": jenis.id,
+             "request_date_from": mulai, "request_date_to": selesai}
+    # Uji coba di dalam savepoint: Odoo menghitung jumlah hari kerja dan menjalankan semua
+    # validasinya (jatah kurang, tanggal bentrok, dll.), lalu semuanya dibatalkan.
+    # Jadi user melihat kesalahan SEBELUM menekan Konfirmasi, dan tidak ada data yang tersimpan.
+    try:
+        with env.cr.savepoint():
+            jumlah_hari = env["hr.leave"].create(nilai).number_of_days
+            raise _BatalkanUjiCoba()
+    except _BatalkanUjiCoba:
+        pass
+    env.invalidate_all()
+
+    ringkasan = (f"{jenis.name}, {mulai.strftime('%d-%m-%Y')} s/d {selesai.strftime('%d-%m-%Y')} "
+                 f"({jumlah_hari:g} hari kerja)" + (f". Alasan: {alasan}" if alasan else ""))
+    usulan = env["hr.agent.usulan"].create({
+        "jenis": "ajukan_cuti", "ringkasan": ringkasan,
+        "data": {"employee_id": emp.id, "holiday_status_id": jenis.id, "tanggal_mulai": tanggal_mulai,
+                 "tanggal_selesai": tanggal_selesai, "alasan": alasan},
+    })
+    return {
+        "status": "BELUM DIAJUKAN - menunggu konfirmasi user",
+        "usulan_id": usulan.id,
+        "ringkasan": ringkasan,
+        "instruksi": "Sampaikan ringkasan ini dan minta user menekan tombol Konfirmasi di bawah pesan. "
+                     "Jangan katakan cuti sudah diajukan.",
+    }
+
+
+# ---------------------------------------------------------------- daftar tool
+
+def daftar_alat(env, penyedia: str) -> list[Alat]:
+    jenis_cuti = env["hr.leave.type"].search([]).mapped("name")
+    tanggal = {"type": "string", "description": "Format YYYY-MM-DD"}
+    return [
+        Alat("profil_saya", "Data kerja user yang sedang login: nama, jabatan, departemen, atasan, penyetuju cuti.",
+             _objek(), profil_saya),
+        Alat("sisa_cuti", "Saldo cuti user yang sedang login (jatah, sudah diambil, sisa, yang menunggu "
+                          "persetujuan) dan daftar pengajuan cutinya yang akan datang.",
+             _objek(), sisa_cuti),
+        Alat("daftar_cuti", "Siapa saja yang cuti dalam rentang tanggal tertentu (cuti disetujui dan yang "
+                            "menunggu persetujuan). Bisa disaring per departemen.",
+             _objek({"tanggal_mulai": tanggal, "tanggal_selesai": tanggal,
+                     "departemen": {"type": "string", "description": "Nama departemen (opsional)"}},
+                    ["tanggal_mulai", "tanggal_selesai"]),
+             daftar_cuti, bidang_tanggal=("tanggal_mulai", "tanggal_selesai")),
+        Alat("cari_karyawan", "Cari rekan kerja di direktori perusahaan: jabatan, departemen, atasan, kontak kerja. "
+                              "Tidak berisi data pribadi atau gaji.",
+             _objek({"nama": {"type": "string"}, "departemen": {"type": "string"},
+                     "jabatan": {"type": "string"}}),
+             cari_karyawan),
+        Alat("tanya_kebijakan", "Menjawab pertanyaan tentang peraturan dan kebijakan HR perusahaan (aturan cuti, "
+                                "lembur, reimburse, BPJS, resign, dll.) dari dokumen resmi, beserta sumbernya.",
+             _objek({"pertanyaan": {"type": "string", "description": "Pertanyaan kebijakan, kalimat lengkap"}},
+                    ["pertanyaan"]),
+             # RAG memakai penyedia LLM yang sama dengan agent, agar perbandingan model adil.
+             lambda env, pertanyaan: tanya_kebijakan(env, pertanyaan, penyedia)),
+        Alat("ajukan_cuti", "Menyiapkan pengajuan cuti untuk user yang sedang login. TIDAK langsung mengajukan: "
+                            "hasilnya usulan yang baru dijalankan setelah user menekan tombol Konfirmasi.",
+             _objek({"jenis_cuti": {"type": "string", "enum": jenis_cuti},
+                     "tanggal_mulai": tanggal, "tanggal_selesai": tanggal,
+                     "alasan": {"type": "string", "description": "Alasan singkat (opsional)"}},
+                    ["jenis_cuti", "tanggal_mulai", "tanggal_selesai"]),
+             ajukan_cuti, mengubah_data=True, bidang_tanggal=("tanggal_mulai", "tanggal_selesai")),
+    ]

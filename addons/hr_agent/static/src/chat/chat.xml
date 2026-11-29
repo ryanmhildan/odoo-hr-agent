@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hr_agent.Chat">
+        <div class="o_hr_agent">
+            <button type="button" class="o_hr_agent_tombol btn btn-link px-2"
+                    t-att-class="{ 'active': state.terbuka }"
+                    t-att-aria-expanded="state.terbuka ? 'true' : 'false'"
+                    aria-controls="o_hr_agent_panel" title="Asisten HR" aria-label="Buka Asisten HR"
+                    t-on-click="buka">
+                <i class="fa fa-id-badge" aria-hidden="true"/>
+            </button>
+
+            <section t-if="state.terbuka" id="o_hr_agent_panel" class="o_hr_agent_panel"
+                     role="dialog" aria-label="Asisten HR" t-on-keydown="onPanelKeydown">
+                <header class="o_hr_agent_kepala">
+                    <div class="o_hr_agent_judul">
+                        <strong>Asisten HR</strong>
+                        <small class="text-muted">Data Odoo sesuai hak akses Anda</small>
+                    </div>
+                    <select class="form-select form-select-sm o_hr_agent_model" aria-label="Model AI"
+                            t-model="state.penyedia" t-att-disabled="state.memuat">
+                        <t t-foreach="state.daftarPenyedia" t-as="p" t-key="p.id">
+                            <option t-att-value="p.id" t-esc="p.model"/>
+                        </t>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-light" title="Percakapan baru"
+                            aria-label="Mulai percakapan baru" t-on-click="bersihkan"
+                            t-att-disabled="state.memuat or !state.pesan.length">
+                        <i class="fa fa-eraser" aria-hidden="true"/>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-light" title="Tutup" aria-label="Tutup Asisten HR"
+                            t-on-click="tutup">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </header>
+
+                <div class="o_hr_agent_daftar" t-ref="daftar" aria-live="polite">
+                    <div t-if="!state.pesan.length" class="o_hr_agent_sambutan">
+                        <p>Halo, <t t-esc="namaUser"/>! Saya bisa membantu soal cuti,
+                            rekan kerja, dan kebijakan HR. Pengajuan cuti selalu menunggu konfirmasi Anda.</p>
+                        <div class="o_hr_agent_contoh">
+                            <t t-foreach="contoh" t-as="c" t-key="c">
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        t-on-click="() => this.kirim(c)" t-esc="c"/>
+                            </t>
+                        </div>
+                    </div>
+
+                    <t t-foreach="state.pesan" t-as="p" t-key="p.id">
+                        <div t-attf-class="o_hr_agent_pesan o_hr_agent_pesan_{{ p.peran }} {{ p.galat ? 'o_hr_agent_galat' : '' }}">
+                            <div t-if="p.peran === 'user'" class="o_hr_agent_gelembung" t-esc="p.teks"/>
+                            <div t-else="" class="o_hr_agent_gelembung" t-out="formatTeks(p.teks)"/>
+
+                            <details t-if="p.jejak and p.jejak.length" class="o_hr_agent_jejak">
+                                <summary><t t-esc="p.jejak.length"/> langkah tool · <t t-esc="p.info"/></summary>
+                                <ul>
+                                    <li t-foreach="p.jejak" t-as="j" t-key="j_index">
+                                        <i t-attf-class="fa {{ ikonStatus(j.status) }} me-1" aria-hidden="true"/>
+                                        <span t-esc="namaTool[j.nama] or j.nama"/>
+                                        <span t-if="j.status !== 'ok'" class="text-muted"> · <t t-esc="j.ringkasan"/></span>
+                                    </li>
+                                </ul>
+                            </details>
+                            <small t-elif="p.info" class="o_hr_agent_info text-muted" t-esc="p.info"/>
+
+                            <!-- Kartu konfirmasi: isinya dari record usulan di database, bukan dari teks LLM. -->
+                            <div t-foreach="p.usulan or []" t-as="u" t-key="u.id" class="o_hr_agent_usulan card">
+                                <div class="card-body p-2">
+                                    <div class="small text-muted mb-1"><i class="fa fa-pencil-square-o me-1" aria-hidden="true"/>Perlu konfirmasi Anda</div>
+                                    <div class="mb-2" t-esc="u.ringkasan"/>
+                                    <div t-if="u.status === 'menunggu'" class="d-flex gap-2">
+                                        <button type="button" class="btn btn-sm btn-primary" t-on-click="() => this.putuskan(u, true)">Konfirmasi</button>
+                                        <button type="button" class="btn btn-sm btn-secondary" t-on-click="() => this.putuskan(u, false)">Batal</button>
+                                    </div>
+                                    <div t-elif="u.status === 'memproses'" class="small text-muted">
+                                        <i class="fa fa-spinner fa-spin me-1" aria-hidden="true"/>Memproses...
+                                    </div>
+                                    <div t-else="" t-attf-class="small {{ u.status === 'dijalankan' ? 'text-success' : u.status === 'gagal' ? 'text-danger' : 'text-muted' }}">
+                                        <i t-attf-class="fa {{ u.status === 'dijalankan' ? 'fa-check' : u.status === 'gagal' ? 'fa-times' : 'fa-ban' }} me-1" aria-hidden="true"/>
+                                        <t t-esc="u.pesan"/>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+
+                    <div t-if="state.memuat" class="o_hr_agent_pesan o_hr_agent_pesan_asisten">
+                        <div class="o_hr_agent_gelembung text-muted">
+                            <i class="fa fa-circle-o-notch fa-spin me-1" aria-hidden="true"/>Sedang memeriksa data...
+                        </div>
+                    </div>
+                </div>
+
+                <footer class="o_hr_agent_kaki">
+                    <textarea class="form-control" rows="1" t-ref="input" t-model="state.input"
+                              placeholder="Tanya soal cuti atau kebijakan HR..." aria-label="Pesan untuk Asisten HR"
+                              maxlength="2000" t-on-keydown="onKeydown"/>
+                    <button type="button" class="btn btn-primary" aria-label="Kirim pesan" title="Kirim (Enter)"
+                            t-att-disabled="state.memuat or !state.input.trim()" t-on-click="() => this.kirim()">
+                        <i class="fa fa-paper-plane" aria-hidden="true"/>
+                    </button>
+                </footer>
+            </section>
+        </div>
+    </t>
+</templates>
