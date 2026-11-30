@@ -218,6 +218,8 @@ odoo-hr-agent/
 
 ## Keterbatasan dan Pengembangan Berikutnya
 
+Rencana lengkap per fase ada di [docs/ROADMAP.md](docs/ROADMAP.md).
+
 - [ ] Tool **Text-to-SQL khusus Tim HR** untuk analitik: view read-only, role PostgreSQL read-only, dan pengaman AST seperti [safe-text-to-sql](https://github.com/ryanmhildan/safe-text-to-sql)
 - [ ] API RAG masih mempercayai field `peran` dari pemanggil, jadi saat ini hanya boleh terbuka di `127.0.0.1`. Di produksi, layanan RAG perlu memverifikasi token dari Odoo
 - [ ] Panggilan LLM terjadi di dalam request Odoo, sehingga transaksi database terbuka beberapa detik. Untuk banyak user, pindahkan ke antrean job
