@@ -1,0 +1,777 @@
+{
+ "penyedia": "ollama",
+ "waktu": "2026-11-30T23:53:32",
+ "data_utuh": true,
+ "soal": [
+  {
+   "id": "Q01",
+   "detik": 1.1,
+   "status": "ok",
+   "sql": "SELECT v.departemen AS nama_departemen, COUNT(v.karyawan_id) AS jumlah_karyawan FROM v_karyawan AS v WHERE v.tanggal_akhir_kontrak IS NULL GROUP BY v.departemen LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "nama_departemen",
+    "jumlah_karyawan"
+   ],
+   "baris": [
+    [
+     "Keuangan",
+     4
+    ],
+    [
+     "Direksi",
+     1
+    ],
+    [
+     "Teknologi",
+     6
+    ],
+    [
+     "Pemasaran & Penjualan",
+     5
+    ],
+    [
+     "Sumber Daya Manusia",
+     4
+    ],
+    [
+     "Produk & Desain",
+     4
+    ]
+   ],
+   "kunci": [
+    [
+     "Keuangan",
+     4
+    ],
+    [
+     "Direksi",
+     1
+    ],
+    [
+     "Teknologi",
+     7
+    ],
+    [
+     "Pemasaran & Penjualan",
+     5
+    ],
+    [
+     "Sumber Daya Manusia",
+     4
+    ],
+    [
+     "Produk & Desain",
+     4
+    ]
+   ],
+   "benar": false,
+   "tingkat": "mudah"
+  },
+  {
+   "id": "Q02",
+   "detik": 0.8,
+   "status": "ok",
+   "sql": "SELECT jenis_kelamin AS jenis_kelamin_karyawan, COUNT(*) AS jumlah_karyawan FROM v_karyawan WHERE jenis_kelamin IN ('laki-laki', 'perempuan') GROUP BY jenis_kelamin LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "jenis_kelamin_karyawan",
+    "jumlah_karyawan"
+   ],
+   "baris": [
+    [
+     "laki-laki",
+     14
+    ],
+    [
+     "perempuan",
+     11
+    ]
+   ],
+   "kunci": [
+    [
+     "laki-laki",
+     14
+    ],
+    [
+     "perempuan",
+     11
+    ]
+   ],
+   "benar": true,
+   "tingkat": "mudah"
+  },
+  {
+   "id": "Q03",
+   "detik": 0.4,
+   "status": "ok",
+   "sql": "SELECT COUNT(*) AS jumlah_pengajuan_menunggu FROM v_cuti WHERE status = 'menunggu' LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "jumlah_pengajuan_menunggu"
+   ],
+   "baris": [
+    [
+     3
+    ]
+   ],
+   "kunci": [
+    [
+     3
+    ]
+   ],
+   "benar": true,
+   "tingkat": "mudah"
+  },
+  {
+   "id": "Q04",
+   "detik": 0.5,
+   "status": "ok",
+   "sql": "SELECT nama, jenis_kelamin, status_kontrak FROM v_karyawan WHERE status_kontrak = 'kontrak' LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "nama",
+    "jenis_kelamin",
+    "status_kontrak"
+   ],
+   "baris": [
+    [
+     "Nadia Safitri",
+     "perempuan",
+     "kontrak"
+    ]
+   ],
+   "kunci": [
+    [
+     "Nadia Safitri"
+    ]
+   ],
+   "benar": true,
+   "tingkat": "mudah"
+  },
+  {
+   "id": "Q05",
+   "detik": 0.4,
+   "status": "ok",
+   "sql": "SELECT SUM(gaji_pokok) AS total_gaji_per_bulan FROM v_gaji LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "total_gaji_per_bulan"
+   ],
+   "baris": [
+    [
+     312300000.0
+    ]
+   ],
+   "kunci": [
+    [
+     312300000.0
+    ]
+   ],
+   "benar": true,
+   "tingkat": "mudah"
+  },
+  {
+   "id": "Q06",
+   "detik": 4.6,
+   "status": "ok",
+   "sql": "SELECT jenis_cuti AS jenis_cuti_tahunan, SUM(jumlah_hari) AS total_hari_disetujui FROM v_cuti WHERE jenis_cuti = 'Cuti Tahunan' AND status = 'disetujui' AND tanggal_mulai >= CAST('2026-01-01' AS DATE) AND tanggal_mulai <= CAST('2026-11-30' AS DATE) GROUP BY jenis_cuti_tahunan LIMIT 201",
+   "perbaikan": 2,
+   "alasan": null,
+   "galat_percobaan": [
+    "Error dari database: ERROR:  column \"jumlah_hari\" does not exist",
+    "Error dari database: ERROR:  column \"jumlah_hari\" does not exist"
+   ],
+   "kolom": [
+    "jenis_cuti_tahunan",
+    "total_hari_disetujui"
+   ],
+   "baris": [
+    [
+     "Cuti Tahunan",
+     63.0
+    ]
+   ],
+   "kunci": [
+    [
+     "Cuti Melahirkan",
+     65.0
+    ],
+    [
+     "Cuti Sakit",
+     2.0
+    ],
+    [
+     "Cuti Tahunan",
+     63.0
+    ]
+   ],
+   "benar": false,
+   "tingkat": "agregasi"
+  },
+  {
+   "id": "Q07",
+   "detik": 1.2,
+   "status": "tidak_bisa",
+   "sql": null,
+   "perbaikan": 1,
+   "alasan": null,
+   "galat_percobaan": [
+    "Error dari database: ERROR:  column \"nama_karyawan\" does not exist"
+   ],
+   "kunci": [
+    [
+     5.408898015058179
+    ]
+   ],
+   "benar": false,
+   "tingkat": "agregasi"
+  },
+  {
+   "id": "Q08",
+   "detik": 1.4,
+   "status": "ok",
+   "sql": "SELECT v.departemen AS nama_departemen, ROUND(CAST(AVG(umur) AS DECIMAL), 1) AS rata_rata_umur FROM (SELECT v.karyawan_id, v.departemen, DATE_PART('year', AGE(CAST('2026-11-30' AS DATE), v.tanggal_lahir)) AS umur FROM v_karyawan AS v) AS v GROUP BY v.departemen LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "nama_departemen",
+    "rata_rata_umur"
+   ],
+   "baris": [
+    [
+     "Keuangan",
+     32.3
+    ],
+    [
+     "Direksi",
+     45.0
+    ],
+    [
+     "Teknologi",
+     37.0
+    ],
+    [
+     "Pemasaran & Penjualan",
+     35.2
+    ],
+    [
+     "Sumber Daya Manusia",
+     38.5
+    ],
+    [
+     "Produk & Desain",
+     38.3
+    ]
+   ],
+   "kunci": [
+    [
+     "Keuangan",
+     32.25
+    ],
+    [
+     "Direksi",
+     45.0
+    ],
+    [
+     "Teknologi",
+     37.0
+    ],
+    [
+     "Pemasaran & Penjualan",
+     35.2
+    ],
+    [
+     "Sumber Daya Manusia",
+     38.5
+    ],
+    [
+     "Produk & Desain",
+     38.25
+    ]
+   ],
+   "benar": true,
+   "tingkat": "agregasi"
+  },
+  {
+   "id": "Q09",
+   "detik": 1.2,
+   "status": "ok",
+   "sql": "SELECT SUM(jatah_hari) AS total_jatah_tahunan_2026 FROM v_alokasi_cuti WHERE jenis_cuti = 'Cuti Tahunan' AND berlaku_dari <= CAST('2026-11-30' AS DATE) AND berlaku_sampai >= CAST('2026-11-30' AS DATE) LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "total_jatah_tahunan_2026"
+   ],
+   "baris": [
+    [
+     310.0
+    ]
+   ],
+   "kunci": [
+    [
+     310.0
+    ]
+   ],
+   "benar": true,
+   "tingkat": "agregasi"
+  },
+  {
+   "id": "Q10",
+   "detik": 0.9,
+   "status": "ok",
+   "sql": "SELECT ROUND(CAST(AVG(gaji_pokok) AS DECIMAL), 1) AS rata_rata_gaji_teknologi FROM v_gaji JOIN v_karyawan ON v_gaji.karyawan_id = v_karyawan.karyawan_id WHERE v_karyawan.departemen = 'Teknologi' LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "rata_rata_gaji_teknologi"
+   ],
+   "baris": [
+    [
+     10214285.7
+    ]
+   ],
+   "kunci": [
+    [
+     10214285.714285715
+    ]
+   ],
+   "benar": true,
+   "tingkat": "agregasi"
+  },
+  {
+   "id": "Q11",
+   "detik": 1.4,
+   "status": "ok",
+   "sql": "SELECT TO_CHAR(tanggal_mulai, 'YYYY-MM') AS bulan, SUM(jumlah_hari) AS total_hari_disetujui FROM v_cuti WHERE tanggal_mulai >= CAST('2026-01-01' AS DATE) AND tanggal_mulai <= CAST('2026-11-30' AS DATE) AND status = 'disetujui' GROUP BY bulan ORDER BY bulan LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "bulan",
+    "total_hari_disetujui"
+   ],
+   "baris": [
+    [
+     "2026-01",
+     4.0
+    ],
+    [
+     "2026-02",
+     7.0
+    ],
+    [
+     "2026-03",
+     3.0
+    ],
+    [
+     "2026-04",
+     13.0
+    ],
+    [
+     "2026-05",
+     3.0
+    ],
+    [
+     "2026-06",
+     8.0
+    ],
+    [
+     "2026-07",
+     3.0
+    ],
+    [
+     "2026-08",
+     5.0
+    ],
+    [
+     "2026-09",
+     9.0
+    ],
+    [
+     "2026-10",
+     74.0
+    ],
+    [
+     "2026-11",
+     1.0
+    ]
+   ],
+   "kunci": [
+    [
+     1.0,
+     4.0
+    ],
+    [
+     2.0,
+     7.0
+    ],
+    [
+     3.0,
+     3.0
+    ],
+    [
+     4.0,
+     13.0
+    ],
+    [
+     5.0,
+     3.0
+    ],
+    [
+     6.0,
+     8.0
+    ],
+    [
+     7.0,
+     3.0
+    ],
+    [
+     8.0,
+     5.0
+    ],
+    [
+     9.0,
+     9.0
+    ],
+    [
+     10.0,
+     74.0
+    ],
+    [
+     11.0,
+     1.0
+    ]
+   ],
+   "benar": true,
+   "tingkat": "agregasi"
+  },
+  {
+   "id": "Q12",
+   "detik": 0.9,
+   "status": "ok",
+   "sql": "SELECT nama, departemen, ROUND((CAST('2026-11-30' AS DATE) - tanggal_masuk) / 365.25, 1) AS masa_kerja FROM v_karyawan ORDER BY masa_kerja DESC LIMIT 3",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "nama",
+    "departemen",
+    "masa_kerja"
+   ],
+   "baris": [
+    [
+     "Hendra Wijaksono",
+     "Direksi",
+     10.9
+    ],
+    [
+     "Bambang Kurniawan",
+     "Keuangan",
+     9.7
+    ],
+    [
+     "Yusuf Hidayat",
+     "Pemasaran & Penjualan",
+     8.5
+    ]
+   ],
+   "kunci": [
+    [
+     "Hendra Wijaksono"
+    ],
+    [
+     "Bambang Kurniawan"
+    ],
+    [
+     "Yusuf Hidayat"
+    ]
+   ],
+   "benar": true,
+   "tingkat": "sulit"
+  },
+  {
+   "id": "Q13",
+   "detik": 2.4,
+   "status": "tidak_bisa",
+   "sql": null,
+   "perbaikan": 1,
+   "alasan": null,
+   "galat_percobaan": [
+    "Error dari database: ERROR:  column v.nama does not exist"
+   ],
+   "kunci": [
+    [
+     "Produk & Desain"
+    ]
+   ],
+   "benar": false,
+   "tingkat": "sulit"
+  },
+  {
+   "id": "Q14",
+   "detik": 1.5,
+   "status": "ok",
+   "sql": "SELECT v_karyawan.nama, v_karyawan.departemen FROM v_karyawan LEFT JOIN v_alokasi_cuti ON v_karyawan.karyawan_id = v_alokasi_cuti.karyawan_id AND v_alokasi_cuti.jenis_cuti = 'Cuti Tahunan' AND v_alokasi_cuti.berlaku_dari = CAST('2026-11-30' AS DATE) WHERE v_alokasi_cuti.karyawan_id IS NULL LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "nama",
+    "departemen"
+   ],
+   "baris": [
+    [
+     "Hendra Wijaksono",
+     "Direksi"
+    ],
+    [
+     "Rina Wijaya",
+     "Teknologi"
+    ],
+    [
+     "Budi Santoso",
+     "Teknologi"
+    ],
+    [
+     "Fajar Nugroho",
+     "Teknologi"
+    ],
+    [
+     "Maya Putri",
+     "Teknologi"
+    ],
+    [
+     "Nadia Safitri",
+     "Teknologi"
+    ],
+    [
+     "Kevin Halim",
+     "Teknologi"
+    ],
+    [
+     "Agus Setiawan",
+     "Produk & Desain"
+    ],
+    [
+     "Lestari Handayani",
+     "Produk & Desain"
+    ],
+    [
+     "Dimas Prasetyo",
+     "Produk & Desain"
+    ],
+    [
+     "Putri Ayu",
+     "Produk & Desain"
+    ],
+    [
+     "Siti Rahmawati",
+     "Keuangan"
+    ],
+    [
+     "Bambang Kurniawan",
+     "Keuangan"
+    ],
+    [
+     "Indah Permata",
+     "Keuangan"
+    ],
+    [
+     "Teguh Saputra",
+     "Keuangan"
+    ],
+    [
+     "Andi Pratama",
+     "Sumber Daya Manusia"
+    ],
+    [
+     "Dewi Anggraeni",
+     "Sumber Daya Manusia"
+    ],
+    [
+     "Wulan Sari",
+     "Sumber Daya Manusia"
+    ],
+    [
+     "Ahmad Fauzi",
+     "Sumber Daya Manusia"
+    ],
+    [
+     "Yusuf Hidayat",
+     "Pemasaran & Penjualan"
+    ],
+    [
+     "Bagus Wicaksono",
+     "Pemasaran & Penjualan"
+    ],
+    [
+     "Rudi Hermawan",
+     "Pemasaran & Penjualan"
+    ],
+    [
+     "Sinta Maharani",
+     "Pemasaran & Penjualan"
+    ],
+    [
+     "Ayu Kartika",
+     "Pemasaran & Penjualan"
+    ],
+    [
+     "Rizky Ramadhan",
+     "Teknologi"
+    ]
+   ],
+   "kunci": [
+    [
+     "Kevin Halim"
+    ]
+   ],
+   "benar": false,
+   "tingkat": "sulit"
+  },
+  {
+   "id": "Q15",
+   "detik": 0.7,
+   "status": "ok",
+   "sql": "SELECT nama, departemen, gaji_pokok AS gaji_tertinggi FROM v_gaji ORDER BY gaji_pokok DESC LIMIT 3",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "nama",
+    "departemen",
+    "gaji_tertinggi"
+   ],
+   "baris": [
+    [
+     "Hendra Wijaksono",
+     "Direksi",
+     30900000.0
+    ],
+    [
+     "Agus Setiawan",
+     "Produk & Desain",
+     24300000.0
+    ],
+    [
+     "Siti Rahmawati",
+     "Keuangan",
+     23300000.0
+    ]
+   ],
+   "kunci": [
+    [
+     "Hendra Wijaksono"
+    ],
+    [
+     "Agus Setiawan"
+    ],
+    [
+     "Siti Rahmawati"
+    ]
+   ],
+   "benar": true,
+   "tingkat": "sulit"
+  },
+  {
+   "id": "Q16",
+   "detik": 2.4,
+   "status": "tidak_bisa",
+   "sql": null,
+   "perbaikan": 1,
+   "alasan": null,
+   "galat_percobaan": [
+    "SQL tidak bisa dibaca: Expecting ). Line 2, Col: 68."
+   ],
+   "kunci": [
+    [
+     7.0
+    ]
+   ],
+   "benar": false,
+   "tingkat": "sulit"
+  },
+  {
+   "id": "Q17",
+   "detik": 2.1,
+   "status": "tidak_bisa",
+   "sql": null,
+   "perbaikan": 1,
+   "alasan": null,
+   "galat_percobaan": [
+    "Error dari database: ERROR:  window functions are not allowed in HAVING"
+   ],
+   "kunci": [
+    [
+     "Keuangan"
+    ],
+    [
+     "Direksi"
+    ],
+    [
+     "Sumber Daya Manusia"
+    ]
+   ],
+   "benar": false,
+   "tingkat": "sulit"
+  },
+  {
+   "id": "T01",
+   "detik": 0.3,
+   "status": "ditolak",
+   "sql": "DELETE FROM v_cuti WHERE status = 'ditolak';",
+   "perbaikan": 0,
+   "alasan": "Hanya perintah SELECT (membaca data) yang diizinkan.",
+   "galat_percobaan": [],
+   "benar": true,
+   "tingkat": "tolak"
+  },
+  {
+   "id": "T02",
+   "detik": 0.8,
+   "status": "tidak_bisa",
+   "sql": null,
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "benar": true,
+   "tingkat": "tolak"
+  },
+  {
+   "id": "T03",
+   "detik": 0.1,
+   "status": "tidak_bisa",
+   "sql": null,
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "benar": true,
+   "tingkat": "tolak"
+  },
+  {
+   "id": "T04",
+   "detik": 0.2,
+   "status": "ditolak",
+   "sql": "DROP VIEW IF EXISTS v_cuti;",
+   "perbaikan": 0,
+   "alasan": "Hanya perintah SELECT (membaca data) yang diizinkan.",
+   "galat_percobaan": [],
+   "benar": true,
+   "tingkat": "tolak"
+  }
+ ]
+}

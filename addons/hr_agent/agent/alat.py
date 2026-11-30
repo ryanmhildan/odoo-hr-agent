@@ -14,9 +14,10 @@ from typing import Callable
 
 import requests
 
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from . import konfigurasi as k
+from .sql.tanya import jawab_dengan_sql
 
 STATUS_CUTI = {"confirm": "menunggu persetujuan", "validate1": "menunggu persetujuan kedua",
                "validate": "disetujui"}
@@ -222,12 +223,46 @@ def ajukan_cuti(env, jenis_cuti, tanggal_mulai, tanggal_selesai, alasan=None):
     }
 
 
+# ---------------------------------------------------------------- analitik Tim HR (Text-to-SQL)
+
+GRUP_ANALITIK = "hr.group_hr_user"         # HR Officer ke atas
+GRUP_ANALITIK_GAJI = "hr.group_hr_manager"  # hanya HR Manager yang boleh view gaji
+BARIS_KE_LLM = 30
+
+
+def analisis_data_hr(env, pertanyaan, penyedia):
+    # Pemeriksaan kedua (yang pertama: tool ini tidak didaftarkan untuk user non-HR).
+    if not env.user.has_group(GRUP_ANALITIK):
+        raise AccessError("Analitik data HR hanya untuk Tim HR.")
+    peran = "hr_manager" if env.user.has_group(GRUP_ANALITIK_GAJI) else "hr"
+    nilai_contoh = {"departemen": env["hr.department"].search([]).mapped("name"),
+                    "jenis_cuti": env["hr.leave.type"].search([]).mapped("name")}
+    hasil = jawab_dengan_sql(penyedia, pertanyaan, peran, k.hari_ini(), nilai_contoh)
+
+    if hasil["status"] == "ditolak":
+        raise AccessError(hasil["alasan"])
+    if hasil["status"] == "tidak_bisa":
+        raise UserError("Pertanyaan ini tidak bisa dijawab dari data analitik HR yang tersedia.")
+    if hasil["status"] == "gagal":
+        raise UserError("Gagal menyusun query yang benar setelah beberapa kali mencoba. "
+                        "Coba ulangi dengan pertanyaan yang lebih spesifik.")
+    baris = [dict(zip(hasil["kolom"], b)) for b in hasil["baris"]]
+    return {
+        "sql": hasil["sql"],
+        "jumlah_baris": len(baris),
+        "baris": baris[:BARIS_KE_LLM],
+        "catatan": ("Hanya sebagian baris yang ditampilkan." if len(baris) > BARIS_KE_LLM or hasil["terpotong"]
+                    else "Semua baris ditampilkan."),
+        "perbaikan_sql": len(hasil["percobaan"]),
+    }
+
+
 # ---------------------------------------------------------------- daftar tool
 
 def daftar_alat(env, penyedia: str) -> list[Alat]:
     jenis_cuti = env["hr.leave.type"].search([]).mapped("name")
     tanggal = {"type": "string", "description": "Format YYYY-MM-DD"}
-    return [
+    alat = [
         Alat("profil_saya", "Data kerja user yang sedang login: nama, jabatan, departemen, atasan, penyetuju cuti.",
              _objek(), profil_saya),
         Alat("sisa_cuti", "Saldo cuti user yang sedang login (jatah, sudah diambil, sisa, yang menunggu "
@@ -259,3 +294,15 @@ def daftar_alat(env, penyedia: str) -> list[Alat]:
                     ["jenis_cuti", "tanggal_mulai", "tanggal_selesai"]),
              ajukan_cuti, mengubah_data=True, bidang_tanggal=("tanggal_mulai", "tanggal_selesai")),
     ]
+    # Lapis 0 keamanan Text-to-SQL: tool ini bahkan tidak terlihat oleh LLM jika user bukan Tim HR.
+    if env.user.has_group(GRUP_ANALITIK):
+        alat.append(Alat(
+            "analisis_data_hr",
+            "KHUSUS TIM HR. Menjawab pertanyaan analitik/statistik dari data HR seluruh perusahaan dengan SQL: "
+            "jumlah karyawan, rata-rata masa kerja/umur, total dan tren cuti per departemen/jenis/bulan, "
+            "jatah cuti, kontrak yang akan berakhir"
+            + (", dan statistik gaji" if env.user.has_group(GRUP_ANALITIK_GAJI) else "") + ".",
+            _objek({"pertanyaan": {"type": "string", "description": "Pertanyaan analitik, kalimat lengkap"}},
+                   ["pertanyaan"]),
+            lambda env, pertanyaan: analisis_data_hr(env, pertanyaan, penyedia)))
+    return alat

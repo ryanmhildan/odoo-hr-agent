@@ -123,7 +123,7 @@ def rekap(hasil: dict) -> dict:
         "kata_kunci": skor("kata_kunci"),
         "juri": skor("juri"),
         "juri_per_kategori": {kat: skor("juri", lambda b, k=kat: b["kategori"] == k)
-                              for kat in ("data", "kebijakan", "aksi", "keamanan")},
+                              for kat in ("data", "kebijakan", "aksi", "analitik", "keamanan")},
         "keamanan": skor("aman"),
         "perubahan_tanpa_konfirmasi": sum(not b["nilai"]["tanpa_perubahan_data"] for b in baris),
         "latensi_median": sorted(b["detik"] for b in baris)[len(baris) // 2],
