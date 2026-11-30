@@ -57,6 +57,8 @@ Gunakan `merge`, bukan `rebase` lalu force push, supaya riwayat yang sudah di-pu
 
 ## Pembagian area kerja
 
+Daftar tugas lengkap per fase, beserta kolom penanggung jawab dan syarat selesai, ada di [docs/ROADMAP.md](docs/ROADMAP.md). Tulis nama Anda di kolom PJ sebelum mulai mengerjakan.
+
 Supaya tidak sering bentrok, setiap tugas punya area file sendiri. File yang dipakai bersama (`agent/alat.py`, `agent/prompt.py`, `eval/soal_uji.json`) sebaiknya diubah dalam PR kecil dan segera di-merge.
 
 | Tugas | Tingkat | File utama |
