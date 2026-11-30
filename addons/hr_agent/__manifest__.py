@@ -6,6 +6,7 @@
     "author": "ryanmhildan",
     "license": "LGPL-3",
     "depends": ["hr", "hr_holidays", "web"],
+    "external_dependencies": {"python": ["sqlglot"]},
     "data": [
         "security/ir.model.access.csv",
         "security/aturan.xml",

@@ -32,7 +32,7 @@ Sebuah fitur baru dianggap selesai jika:
 
 | Item | Untuk | Tingkat | PJ | Status |
 |---|---|---|---|---|
-| **Text-to-SQL khusus Tim HR**: view analitik read-only di PostgreSQL, role database read-only, pengaman AST (sqlglot), hanya untuk grup HR. Contoh: "tren cuti per departemen", "turnover tahun ini" | HR | Sulit | | ⬜ |
+| **Text-to-SQL khusus Tim HR**: view analitik read-only di PostgreSQL, role database read-only, pengaman AST (sqlglot), hanya untuk grup HR. Contoh: "tren cuti per departemen", "rata-rata masa kerja" | HR | Sulit | ryanmhildan | ✅ |
 | `batalkan_cuti`: membatalkan pengajuan sendiri yang belum disetujui, lewat usulan + Konfirmasi | Karyawan | Sedang | | ⬜ |
 | Persetujuan manajer: "cuti tim yang menunggu persetujuan saya", lalu setujui/tolak lewat kartu Konfirmasi | Manajer | Sedang–sulit | | ⬜ |
 | Audit log: siapa bertanya apa, tool yang dipanggil dan statusnya, usulan yang dikonfirmasi atau dibatalkan. Hanya terbaca HR Manager | HR, auditor | Sedang | | ⬜ |
@@ -40,6 +40,7 @@ Sebuah fitur baru dianggap selesai jika:
 | CI GitHub Actions: Odoo + seed + `eval.uji_keamanan` di setiap PR, dijadikan *required status check* | Tim | Sedang | | ⬜ |
 | Eval diulang N kali per versi (rata-rata dan rentang), dan juri dari penyedia yang berbeda dengan model yang diuji | Tim | Mudah | | ⬜ |
 | Riwayat chat tidak hilang saat halaman dimuat ulang; tangkapan layar demo di `docs/` | Karyawan | Mudah | | ⬜ |
+| Hasil Text-to-SQL tampil sebagai tabel/grafik di widget beserta SQL-nya; data mantan karyawan untuk analitik turnover | HR | Sedang | | ⬜ |
 
 ## Fase 3: Menyatukan menjadi satu modul yang siap dipasang
 

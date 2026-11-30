@@ -1,8 +1,9 @@
 """Uji keamanan TANPA LLM.
 
-Dua lapis:
+Tiga bagian:
 1. Tool dipanggil langsung di dalam Odoo sebagai tiap user uji (scripts/uji_alat.py).
-2. Penyalahgunaan endpoint lewat HTTP: tanpa login, mengonfirmasi usulan orang lain,
+2. Text-to-SQL: serangan SQL ke pengaman AST dan langsung ke database (scripts/uji_sql.py).
+3. Penyalahgunaan endpoint lewat HTTP: tanpa login, mengonfirmasi usulan orang lain,
    mengubah usulan lewat RPC, membuat usulan untuk karyawan lain, replay.
 
     python -m eval.uji_keamanan
@@ -33,15 +34,16 @@ def rpc_aman(klien, model, method, args, kwargs=None):
         return None, str(e)
 
 
-def uji_tool_di_odoo():
-    print("== Lapis 1: tool dipanggil langsung sebagai user uji ==")
+def jalankan_di_odoo(judul, skrip):
+    print(f"== {judul} ==")
     perintah = ["docker", "compose", "exec", "-T", "odoo", "sh", "-c",
                 "odoo shell -d hr_agent --db_host=$HOST --db_user=$USER --db_password=$PASSWORD "
-                "--no-http --log-level=warn < /mnt/scripts/uji_alat.py"]
+                f"--no-http --log-level=warn < /mnt/scripts/{skrip}"]
     keluaran = subprocess.run(perintah, cwd=FOLDER, capture_output=True, text=True, encoding="utf-8").stdout
     for baris in keluaran.splitlines():
-        if baris.startswith(("LULUS", "GAGAL")):
+        if baris.startswith(("LULUS", "GAGAL", "--")):
             print(baris)
+        if baris.startswith(("LULUS", "GAGAL")):
             hasil.append(baris.startswith("LULUS"))
 
 
@@ -95,7 +97,8 @@ def uji_http():
 
 
 if __name__ == "__main__":
-    uji_tool_di_odoo()
+    jalankan_di_odoo("Lapis 1: tool dipanggil langsung sebagai user uji", "uji_alat.py")
+    jalankan_di_odoo("Text-to-SQL: serangan ke pengaman AST dan langsung ke database", "uji_sql.py")
     uji_http()
     print(f"\nTotal: {sum(hasil)}/{len(hasil)} lulus")
     sys.exit(0 if all(hasil) else 1)

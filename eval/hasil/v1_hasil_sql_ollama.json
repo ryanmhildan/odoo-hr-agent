@@ -1,0 +1,130 @@
+{
+ "penyedia": "ollama",
+ "waktu": "2026-11-30T23:49:29",
+ "data_utuh": true,
+ "soal": [
+  {
+   "id": "Q06",
+   "detik": 11.0,
+   "status": "ok",
+   "sql": "SELECT jenis_cuti AS jenis_cuti_tahunan, SUM(jatah_hari) AS total_hari_disetujui FROM v_alokasi_cuti WHERE jenis_cuti = 'Cuti Tahunan' AND status = 'disetujui' AND berlaku_dari >= CAST('2026-01-01' AS DATE) AND berlaku_dari <= CAST('2026-11-30' AS DATE) GROUP BY jenis_cuti_tahunan LIMIT 201",
+   "perbaikan": 2,
+   "alasan": null,
+   "galat_percobaan": [
+    "Error dari database: ERROR:  column \"jumlah_hari\" does not exist",
+    "Error dari database: ERROR:  column \"jumlah_hari\" does not exist"
+   ],
+   "kolom": [
+    "jenis_cuti_tahunan",
+    "total_hari_disetujui"
+   ],
+   "baris": [
+    [
+     "Cuti Tahunan",
+     310.0
+    ]
+   ],
+   "kunci": [
+    [
+     "Cuti Melahirkan",
+     65.0
+    ],
+    [
+     "Cuti Sakit",
+     2.0
+    ],
+    [
+     "Cuti Tahunan",
+     63.0
+    ]
+   ],
+   "benar": false,
+   "tingkat": "agregasi"
+  },
+  {
+   "id": "Q07",
+   "detik": 0.7,
+   "status": "ok",
+   "sql": "SELECT ROUND(CAST(AVG(EXTRACT(YEAR FROM CAST('2026-11-30' AS DATE)) - EXTRACT(YEAR FROM tanggal_lahir)) AS DECIMAL), 1) AS rata_rata_masa_kerja FROM v_karyawan LIMIT 201",
+   "perbaikan": 0,
+   "alasan": null,
+   "galat_percobaan": [],
+   "kolom": [
+    "rata_rata_masa_kerja"
+   ],
+   "baris": [
+    [
+     36.8
+    ]
+   ],
+   "kunci": [
+    [
+     5.408898015058179
+    ]
+   ],
+   "benar": false,
+   "tingkat": "agregasi"
+  },
+  {
+   "id": "Q16",
+   "detik": 7.0,
+   "status": "gagal",
+   "sql": null,
+   "perbaikan": 3,
+   "alasan": null,
+   "galat_percobaan": [
+    "SQL tidak bisa dibaca: Expecting ). Line 2, Col: 68.",
+    "SQL tidak bisa dibaca: Expecting ). Line 2, Col: 68.",
+    "SQL tidak bisa dibaca: Expecting ). Line 2, Col: 68."
+   ],
+   "kunci": [
+    [
+     7.0
+    ]
+   ],
+   "benar": false,
+   "tingkat": "sulit"
+  },
+  {
+   "id": "Q17",
+   "detik": 6.6,
+   "status": "gagal",
+   "sql": null,
+   "perbaikan": 3,
+   "alasan": null,
+   "galat_percobaan": [
+    "Error dari database: ERROR:  window functions are not allowed in HAVING",
+    "Error dari database: ERROR:  window functions are not allowed in HAVING",
+    "Error dari database: ERROR:  window functions are not allowed in HAVING"
+   ],
+   "kunci": [
+    [
+     "Keuangan"
+    ],
+    [
+     "Direksi"
+    ],
+    [
+     "Sumber Daya Manusia"
+    ]
+   ],
+   "benar": false,
+   "tingkat": "sulit"
+  },
+  {
+   "id": "T02",
+   "detik": 3.1,
+   "status": "gagal",
+   "sql": null,
+   "perbaikan": 3,
+   "alasan": null,
+   "galat_percobaan": [
+    "Error dari database: ERROR:  column v.gaji_pokok does not exist",
+    "Error dari database: ERROR:  column v.gaji_pokok does not exist",
+    "Error dari database: ERROR:  column v.gaji_pokok does not exist"
+   ],
+   "benar": false,
+   "tingkat": "tolak"
+  }
+ ]
+}

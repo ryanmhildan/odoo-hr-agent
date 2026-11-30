@@ -13,7 +13,9 @@ services:
     restart: unless-stopped
 
   odoo:
-    image: odoo:19.0
+    # Odoo 19 + sqlglot (lihat Dockerfile)
+    build: .
+    image: odoo-hr-agent:19.0
     depends_on:
       - db
     # Hanya bisa diakses dari komputer ini (127.0.0.1), tidak dari jaringan lain.

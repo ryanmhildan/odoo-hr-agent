@@ -50,6 +50,11 @@ def buat_percakapan(penyedia: str, system: str, riwayat: list[dict], pesan: str,
     return kelas(system, riwayat, pesan, alat)
 
 
+def tanya_teks(penyedia: str, system: str, pesan: str) -> str:
+    """Satu pertanyaan tanpa tool (dipakai Text-to-SQL untuk menulis SQL)."""
+    return buat_percakapan(penyedia, system, [], pesan, []).kirim().teks
+
+
 class PercakapanOllama:
     def __init__(self, system, riwayat, pesan, alat):
         self.model = k.nama_model("ollama")
@@ -61,11 +66,14 @@ class PercakapanOllama:
 
     def kirim(self) -> Balasan:
         try:
-            r = requests.post(f"{k.ollama_host()}/api/chat", timeout=k.BATAS_WAKTU_LLM, json={
-                "model": self.model, "messages": self.pesan, "tools": self.alat, "stream": False,
+            badan = {
+                "model": self.model, "messages": self.pesan, "stream": False,
                 # Suhu rendah: pemilihan tool dan argumen lebih konsisten.
                 "options": {"temperature": 0.1, "num_ctx": 8192},
-            })
+            }
+            if self.alat:
+                badan["tools"] = self.alat
+            r = requests.post(f"{k.ollama_host()}/api/chat", timeout=k.BATAS_WAKTU_LLM, json=badan)
             r.raise_for_status()
         except requests.RequestException as e:
             raise GalatLLM(f"Ollama tidak bisa dihubungi di {k.ollama_host()}: {e}") from e
@@ -107,9 +115,10 @@ class PercakapanGemini:
         badan = {
             "system_instruction": {"parts": [{"text": self.system}]},
             "contents": self.isi,
-            "tools": self.alat,
             "generationConfig": {"temperature": 0.1},
         }
+        if self.alat[0]["functionDeclarations"]:
+            badan["tools"] = self.alat
         for percobaan in range(4):
             try:
                 r = requests.post(self.URL.format(model=self.model), json=badan, timeout=k.BATAS_WAKTU_LLM,
