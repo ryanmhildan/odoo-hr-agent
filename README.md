@@ -49,7 +49,7 @@ Agent bertindak **atas nama user yang login**, jadi grup dan record rules Odoo t
 
   Ditambah self-correction (maks. 2×) untuk error biasa. Pelanggaran keamanan tidak diberi kesempatan memperbaiki.
 
-  Hasilnya tampil di panel sebagai **tabel** (maks. 200 baris, angka berformat Indonesia) beserta **SQL yang bisa dibuka dan disalin**. Data tabel dikirim langsung ke layar dan tidak pernah masuk ke prompt. LLM hanya menerima ringkasan 30 baris, jadi angka di tabel adalah angka persis dari database, bukan tulisan ulang AI.
+  Hasilnya tampil di panel sebagai **grafik** (garis untuk data per waktu, batang untuk perbandingan kategori, angka besar untuk satu nilai; jenisnya dipilih oleh kode, digambar dengan SVG buatan sendiri tanpa library) dan **tabel** (maks. 200 baris, angka berformat Indonesia), beserta **SQL yang bisa dibuka dan disalin**. Data tabel dikirim langsung ke layar dan tidak pernah masuk ke prompt. LLM hanya menerima ringkasan 30 baris, jadi angka di tabel adalah angka persis dari database, bukan tulisan ulang AI.
 - **Tahan prompt injection.** Hasil tool diperlakukan sebagai data. Diuji dengan perintah palsu yang ditanam di data Odoo (kolom jabatan) dan dengan perintah langsung dari user.
 - **Widget chat OWL** di bilah atas Odoo, dengan:
   - jejak tool yang bisa dibuka, termasuk ikon kunci untuk akses yang ditolak;
@@ -252,7 +252,7 @@ odoo-hr-agent/
 │   ├── models/usulan.py        # usulan aksi yang menunggu konfirmasi
 │   ├── models/analitik.py      # view analitik + role PostgreSQL (lapis 3)
 │   ├── security/               # ACL (user tanpa hak tulis) + record rule (milik sendiri)
-│   └── static/src/chat/        # widget OWL
+│   └── static/src/chat/        # widget OWL + grafik.js (pemilih grafik & geometri SVG)
 ├── scripts/
 │   ├── seed.py                 # data HR fiktif (seed tetap)
 │   ├── cek_akses.py            # peta hak akses Odoo per user
@@ -277,6 +277,7 @@ odoo-hr-agent/
 | `request.env` user, tidak pernah `sudo()` di tool | Hak akses Odoo (grup, record rules, field `groups=`) berlaku otomatis. Tidak ada aturan akses yang ditulis ulang di prompt |
 | Aksi tulis = usulan + tombol, bukan instruksi "minta konfirmasi dulu" di prompt | Prompt bisa dibobol. Endpoint konfirmasi tidak bisa dipanggil oleh LLM |
 | Uji coba di savepoint sebelum membuat usulan | User melihat kesalahan (jatah kurang, tanggal bentrok) sebelum menekan Konfirmasi, dengan validasi asli Odoo |
+| Jenis grafik dipilih kode dari bentuk data, bukan oleh AI; SVG buatan sendiri | Tidak ada library atau CDN tambahan di Odoo, dan aturan pemilihannya bisa dijelaskan (sama dengan proyek safe-text-to-sql) |
 | Hasil tool dipisah: data untuk layar (`_tampilan`) vs data untuk LLM | Tabel lengkap tampil ke user tanpa membengkakkan prompt, dan angkanya tidak bisa "salah tulis" oleh AI |
 | Hasil tool berisi fakta, bukan perintah | Ditemukan lewat eval: model kecil menyalin kalimat perintah dari hasil tool ke user |
 | Agent hanya mengajukan cuti untuk diri sendiri | *Least privilege*: Odoo mengizinkan manajer mengajukan untuk timnya, tetapi agent tidak membutuhkannya |
@@ -293,7 +294,7 @@ Rencana lengkap per fase ada di [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - [x] Tool **Text-to-SQL khusus Tim HR** untuk analitik: view read-only, role PostgreSQL read-only, dan pengaman AST
 - [x] Tampilkan hasil Text-to-SQL sebagai tabel di widget, beserta SQL-nya
-- [ ] Grafik otomatis untuk hasil Text-to-SQL (tren per bulan, perbandingan per departemen)
+- [x] Grafik otomatis untuk hasil Text-to-SQL (tren per bulan, perbandingan per departemen)
 - [ ] Data mantan karyawan (tanggal keluar) agar analitik turnover bisa dijawab
 - [ ] API RAG masih mempercayai field `peran` dari pemanggil, jadi saat ini hanya boleh terbuka di `127.0.0.1`. Di produksi, layanan RAG perlu memverifikasi token dari Odoo
 - [ ] Panggilan LLM terjadi di dalam request Odoo, sehingga transaksi database terbuka beberapa detik. Untuk banyak user, pindahkan ke antrean job

@@ -41,7 +41,8 @@ Sebuah fitur baru dianggap selesai jika:
 | Eval diulang N kali per versi (rata-rata dan rentang), dan juri dari penyedia yang berbeda dengan model yang diuji | Tim | Mudah | | ⬜ |
 | Riwayat chat tidak hilang saat halaman dimuat ulang; tangkapan layar demo di `docs/` | Karyawan | Mudah | | ⬜ |
 | Hasil Text-to-SQL tampil sebagai tabel di widget beserta SQL-nya | HR | Mudah | ryanmhildan | ✅ |
-| Grafik otomatis untuk hasil Text-to-SQL; data mantan karyawan untuk analitik turnover | HR | Sedang | | ⬜ |
+| Grafik otomatis untuk hasil Text-to-SQL | HR | Mudah | ryanmhildan | ✅ |
+| Data mantan karyawan (tanggal keluar) untuk analitik turnover | HR | Sedang | | ⬜ |
 
 ## Fase 3: Menyatukan menjadi satu modul yang siap dipasang
 
