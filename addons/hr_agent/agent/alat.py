@@ -10,6 +10,7 @@ Aturan yang berlaku untuk SEMUA tool:
 """
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Callable
 
 import requests
@@ -246,15 +247,30 @@ def analisis_data_hr(env, pertanyaan, penyedia):
     if hasil["status"] == "gagal":
         raise UserError("Gagal menyusun query yang benar setelah beberapa kali mencoba. "
                         "Coba ulangi dengan pertanyaan yang lebih spesifik.")
-    baris = [dict(zip(hasil["kolom"], b)) for b in hasil["baris"]]
+    nilai = [[_nilai_json(v) for v in b] for b in hasil["baris"]]
+    baris = [dict(zip(hasil["kolom"], b)) for b in nilai]
     return {
         "sql": hasil["sql"],
         "jumlah_baris": len(baris),
         "baris": baris[:BARIS_KE_LLM],
-        "catatan": ("Hanya sebagian baris yang ditampilkan." if len(baris) > BARIS_KE_LLM or hasil["terpotong"]
-                    else "Semua baris ditampilkan."),
+        "catatan": ("Hanya sebagian baris yang diberikan ke asisten; tabel lengkap ditampilkan ke user."
+                    if len(baris) > BARIS_KE_LLM else "Semua baris diberikan."),
         "perbaikan_sql": len(hasil["percobaan"]),
+        # Data untuk LAYAR, bukan untuk LLM: loop agent memisahkan kunci berawalan "_" sebelum
+        # hasil dikirim ke model, lalu meneruskannya ke widget sebagai tabel. User melihat angka
+        # persis dari database, bukan angka yang ditulis ulang oleh AI.
+        "_tampilan": {"jenis": "tabel", "judul": pertanyaan, "sql": hasil["sql"], "kolom": hasil["kolom"],
+                      "baris": nilai, "terpotong": hasil["terpotong"]},
     }
+
+
+def _nilai_json(v):
+    """Decimal/tanggal dari PostgreSQL -> tipe yang bisa dikirim sebagai JSON."""
+    if isinstance(v, Decimal):
+        return float(v)
+    if isinstance(v, (date, datetime)):
+        return v.isoformat()
+    return v
 
 
 # ---------------------------------------------------------------- daftar tool

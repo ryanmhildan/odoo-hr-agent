@@ -142,6 +142,53 @@
     }
 }
 
+.o_hr_agent_tabel {
+    width: 100%;
+    margin-top: 0.5rem;
+    border: 1px solid var(--border-color, #dee2e6);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    font-size: 0.8125rem;
+}
+
+.o_hr_agent_tabel_isi {
+    max-height: 16rem;
+    overflow: auto;
+
+    th {
+        position: sticky;
+        top: 0;
+        background-color: var(--gray-100, #f8f9fa);
+        text-transform: capitalize;
+        white-space: nowrap;
+    }
+
+    td {
+        white-space: nowrap;
+    }
+}
+
+.o_hr_agent_tabel_kaki {
+    padding: 0.375rem 0.5rem;
+    border-top: 1px solid var(--border-color, #dee2e6);
+    font-size: 0.75rem;
+
+    summary {
+        cursor: pointer;
+    }
+}
+
+.o_hr_agent_sql {
+    margin: 0.375rem 0;
+    padding: 0.5rem;
+    max-height: 10rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    background-color: var(--gray-100, #f8f9fa);
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+}
+
 .o_hr_agent_usulan {
     width: 88%;
     margin-top: 0.5rem;

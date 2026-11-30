@@ -40,7 +40,8 @@ Sebuah fitur baru dianggap selesai jika:
 | CI GitHub Actions: Odoo + seed + `eval.uji_keamanan` di setiap PR, dijadikan *required status check* | Tim | Sedang | | ⬜ |
 | Eval diulang N kali per versi (rata-rata dan rentang), dan juri dari penyedia yang berbeda dengan model yang diuji | Tim | Mudah | | ⬜ |
 | Riwayat chat tidak hilang saat halaman dimuat ulang; tangkapan layar demo di `docs/` | Karyawan | Mudah | | ⬜ |
-| Hasil Text-to-SQL tampil sebagai tabel/grafik di widget beserta SQL-nya; data mantan karyawan untuk analitik turnover | HR | Sedang | | ⬜ |
+| Hasil Text-to-SQL tampil sebagai tabel di widget beserta SQL-nya | HR | Mudah | ryanmhildan | ✅ |
+| Grafik otomatis untuk hasil Text-to-SQL; data mantan karyawan untuk analitik turnover | HR | Sedang | | ⬜ |
 
 ## Fase 3: Menyatukan menjadi satu modul yang siap dipasang
 

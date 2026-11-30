@@ -112,4 +112,10 @@ cek("validasi: tanggal bukan YYYY-MM-DD ditolak", bool(galat_tgl))
 cek("validasi: jenis cuti di luar daftar ditolak", bool(galat_enum))
 cek("validasi: argumen tak dikenal (employee_id) dibuang", "employee_id" not in bersih)
 
+
+# 12. Data untuk layar (_tampilan) tidak pernah ikut dikirim ke LLM
+untuk_llm, lampiran = L.pisahkan_tampilan({"sql": "SELECT 1", "baris": [1], "_tampilan": {"jenis": "tabel"}})
+cek("loop: data layar (_tampilan) dipisah dari data untuk LLM",
+    "_tampilan" not in untuk_llm and lampiran == [{"jenis": "tabel"}] and untuk_llm["sql"] == "SELECT 1")
+
 env.cr.rollback()

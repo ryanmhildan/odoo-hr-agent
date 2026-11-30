@@ -51,6 +51,38 @@
                             <div t-if="p.peran === 'user'" class="o_hr_agent_gelembung" t-esc="p.teks"/>
                             <div t-else="" class="o_hr_agent_gelembung" t-out="formatTeks(p.teks)"/>
 
+                            <!-- Tabel hasil Text-to-SQL: angka persis dari database, bukan tulisan ulang AI. -->
+                            <div t-foreach="p.lampiran or []" t-as="l" t-key="l_index" class="o_hr_agent_tabel">
+                                <div class="o_hr_agent_tabel_isi">
+                                    <table class="table table-sm table-striped mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th t-foreach="l.kolom" t-as="k" t-key="k_index" scope="col" t-esc="judulKolom(k)"/>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr t-foreach="l.baris" t-as="b" t-key="b_index">
+                                                <td t-foreach="b" t-as="sel" t-key="sel_index"
+                                                    t-att-class="adalahAngka(sel) ? 'text-end' : ''" t-esc="formatSel(sel)"/>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="o_hr_agent_tabel_kaki">
+                                    <span class="text-muted">
+                                        <t t-esc="l.baris.length"/> baris<t t-if="l.terpotong"> (dipotong; hanya 200 baris pertama)</t>
+                                    </span>
+                                    <details>
+                                        <summary>Lihat SQL</summary>
+                                        <pre class="o_hr_agent_sql" t-esc="l.sql"/>
+                                        <button type="button" class="btn btn-sm btn-light" t-on-click="() => this.salinSql(l)">
+                                            <i t-attf-class="fa {{ l.tersalin ? 'fa-check' : 'fa-clipboard' }} me-1" aria-hidden="true"/>
+                                            <t t-esc="l.tersalin ? 'Tersalin' : 'Salin SQL'"/>
+                                        </button>
+                                    </details>
+                                </div>
+                            </div>
+
                             <details t-if="p.jejak and p.jejak.length" class="o_hr_agent_jejak">
                                 <summary><t t-esc="p.jejak.length"/> langkah tool · <t t-esc="p.info"/></summary>
                                 <ul>
