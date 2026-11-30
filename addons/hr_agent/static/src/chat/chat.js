@@ -27,6 +27,7 @@ const CONTOH_PERTANYAAN = [
 ];
 
 const MAKS_RIWAYAT = 10;
+const FORMAT_ANGKA = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 
 // Markdown sederhana (tebal, miring, daftar) dari jawaban LLM.
 // Teks DI-ESCAPE DULU, baru diberi tag. Jawaban LLM bisa memuat potongan data dari
@@ -150,6 +151,7 @@ export class HrAgentChat extends Component {
                     teks: hasil.jawaban,
                     jejak: hasil.jejak,
                     usulan: hasil.usulan.map((u) => ({ ...u, status: "menunggu", pesan: "" })),
+                    lampiran: hasil.lampiran || [],
                     info: `${hasil.model} · ${hasil.detik} dtk`,
                 });
             }
@@ -190,6 +192,35 @@ export class HrAgentChat extends Component {
     onPanelKeydown(ev) {
         if (ev.key === "Escape") {
             this.tutup();
+        }
+    }
+
+    // Sel tabel ditampilkan dengan t-esc (selalu di-escape), jadi isi data yang berbahaya tetap teks biasa.
+    formatSel(nilai) {
+        if (nilai === null || nilai === undefined) {
+            return "-";
+        }
+        if (typeof nilai === "number") {
+            return FORMAT_ANGKA.format(nilai);
+        }
+        return String(nilai);
+    }
+
+    judulKolom(nama) {
+        return nama.replace(/_/g, " ");
+    }
+
+    adalahAngka(nilai) {
+        return typeof nilai === "number";
+    }
+
+    async salinSql(lampiran) {
+        try {
+            await navigator.clipboard.writeText(lampiran.sql);
+            lampiran.tersalin = true;
+            setTimeout(() => (lampiran.tersalin = false), 2000);
+        } catch {
+            lampiran.tersalin = false;
         }
     }
 

@@ -41,6 +41,8 @@ class HasilAgent:
     jawaban: str
     jejak: list[LangkahTool] = field(default_factory=list)
     usulan_ids: list[int] = field(default_factory=list)
+    # Data untuk layar (misalnya tabel hasil SQL). Tidak pernah dikirim ke LLM.
+    lampiran: list[dict] = field(default_factory=list)
     penyedia: str = ""
     model: str = ""
     langkah_llm: int = 0
@@ -73,6 +75,19 @@ def validasi_argumen(alat, argumen: dict) -> tuple[dict, str | None]:
     return bersih, None
 
 
+def pisahkan_tampilan(keluaran):
+    """Pisahkan kunci berawalan "_" (data untuk layar) dari hasil tool (data untuk LLM).
+
+    Contoh: tabel 200 baris hasil SQL ditampilkan utuh ke user, sedangkan LLM hanya
+    menerima ringkasan 30 baris. Prompt tidak membengkak, dan angka di tabel adalah
+    angka persis dari database, bukan tulisan ulang AI.
+    """
+    if not isinstance(keluaran, dict):
+        return keluaran, []
+    untuk_llm = {k: v for k, v in keluaran.items() if not k.startswith("_")}
+    return untuk_llm, [v for k, v in keluaran.items() if k.startswith("_")]
+
+
 def jalankan_agent(env, pesan: str, riwayat: list[dict], penyedia: str, alat: list, system: str) -> HasilAgent:
     mulai = time.monotonic()
     peta_alat = {a.nama: a for a in alat}
@@ -88,6 +103,8 @@ def jalankan_agent(env, pesan: str, riwayat: list[dict], penyedia: str, alat: li
         for panggilan in balasan.panggilan:
             keluaran, langkah = _jalankan_satu_tool(env, peta_alat, panggilan)
             hasil.jejak.append(langkah)
+            keluaran, tampilan = pisahkan_tampilan(keluaran)
+            hasil.lampiran.extend(tampilan)
             if langkah.status == "ok" and isinstance(keluaran, dict) and keluaran.get("usulan_id"):
                 hasil.usulan_ids.append(keluaran["usulan_id"])
             teks = json.dumps(keluaran, ensure_ascii=False, default=str)
@@ -114,7 +131,7 @@ def _jalankan_satu_tool(env, peta_alat, panggilan):
         # perubahannya dibatalkan dan transaksi request tetap bisa dipakai tool berikutnya.
         with env.cr.savepoint():
             keluaran = alat.fungsi(env, **argumen)
-        return keluaran, LangkahTool(alat.nama, argumen, "ok", _ringkas(keluaran))
+        return keluaran, LangkahTool(alat.nama, argumen, "ok", _ringkas(pisahkan_tampilan(keluaran)[0]))
     except AccessError:
         # Pesan asli Odoo tidak diteruskan (bisa menyebut nama field/grup internal).
         pesan = "Ditolak: user ini tidak memiliki hak akses ke data tersebut di Odoo."
