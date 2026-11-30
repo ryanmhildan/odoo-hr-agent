@@ -27,7 +27,9 @@ Ikuti bagian **Menjalankan Proyek** di README. Hal yang perlu diperhatikan:
 
 ## Alur kerja Git
 
-Branch `main` dilindungi: tidak bisa di-push langsung, tidak bisa di-*force push*, dan perubahan masuk hanya lewat Pull Request yang sudah disetujui satu orang lain.
+Branch `main` dilindungi oleh dua ruleset:
+- **`lindungi-main`** (berlaku untuk semua orang, termasuk pemilik repo): `main` tidak bisa di-*force push* dan tidak bisa dihapus.
+- **`pr-wajib-kolaborator`**: kolaborator tidak bisa push langsung ke `main`; perubahan harus lewat Pull Request. Tidak perlu persetujuan, tetapi semua komentar review harus diselesaikan sebelum merge. Pemilik repo (admin) dikecualikan dari aturan ini.
 
 ```powershell
 git switch main
@@ -44,7 +46,7 @@ Lalu buka Pull Request di GitHub ke `main`. Penamaan branch: `fitur/...`, `perba
 - [ ] Jika menyentuh agent/prompt/tool: jalankan `python -m eval.jalankan_eval --penyedia gemini` dan tulis angkanya di deskripsi PR (sebelum vs sesudah).
 - [ ] `.env` tidak ikut (cek `git status`).
 
-**Saat mereview PR teman:** cek bahwa tool baru tidak memakai `sudo()`, aksi tulis lewat usulan, ada soal eval untuk fitur barunya, dan angka eval tidak turun tanpa penjelasan.
+**Saat mereview PR (dianjurkan walaupun tidak wajib):** cek bahwa tool baru tidak memakai `sudo()`, aksi tulis lewat usulan, ada soal eval untuk fitur barunya, dan angka eval tidak turun tanpa penjelasan.
 
 **Kalau `main` sudah berubah saat branch kita masih dikerjakan:**
 ```powershell
