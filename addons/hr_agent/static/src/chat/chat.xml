@@ -53,7 +53,53 @@
 
                             <!-- Tabel hasil Text-to-SQL: angka persis dari database, bukan tulisan ulang AI. -->
                             <div t-foreach="p.lampiran or []" t-as="l" t-key="l_index" class="o_hr_agent_tabel">
-                                <div class="o_hr_agent_tabel_isi">
+                                <div t-if="l.grafik" class="o_hr_agent_pilih_tampilan btn-group btn-group-sm" role="group" aria-label="Pilih tampilan hasil">
+                                    <button type="button" t-attf-class="btn {{ l.tampilan === 'grafik' ? 'btn-secondary' : 'btn-light' }}"
+                                            t-att-aria-pressed="l.tampilan === 'grafik' ? 'true' : 'false'"
+                                            t-on-click="() => l.tampilan = 'grafik'">
+                                        <i class="fa fa-bar-chart me-1" aria-hidden="true"/>Grafik
+                                    </button>
+                                    <button type="button" t-attf-class="btn {{ l.tampilan === 'tabel' ? 'btn-secondary' : 'btn-light' }}"
+                                            t-att-aria-pressed="l.tampilan === 'tabel' ? 'true' : 'false'"
+                                            t-on-click="() => l.tampilan = 'tabel'">
+                                        <i class="fa fa-table me-1" aria-hidden="true"/>Tabel
+                                    </button>
+                                </div>
+
+                                <t t-set="gr" t-value="l.grafik and l.tampilan === 'grafik' ? l.grafik : false"/>
+                                <div t-if="gr and gr.jenis === 'angka'" class="o_hr_agent_angka_besar">
+                                    <div class="o_hr_agent_angka" t-esc="gr.nilai"/>
+                                    <div class="text-muted small" t-esc="gr.judul"/>
+                                </div>
+                                <div t-if="gr and gr.jenis === 'batang'" class="o_hr_agent_grafik">
+                                    <div class="small text-muted mb-1" t-esc="gr.judul"/>
+                                    <svg t-att-viewBox="'0 0 ' + gr.lebar + ' ' + gr.tinggi" role="img" t-att-aria-label="gr.judul">
+                                        <g t-foreach="gr.batang" t-as="bt" t-key="bt_index">
+                                            <title t-esc="bt.labelLengkap + ': ' + bt.nilaiLengkap"/>
+                                            <text class="o_hr_agent_grafik_label" t-att-x="bt.x - 6" t-att-y="bt.y + bt.tinggi / 2 + 4" text-anchor="end" t-esc="bt.label"/>
+                                            <rect class="o_hr_agent_grafik_batang" t-att-x="bt.x" t-att-y="bt.y" t-att-width="bt.lebar" t-att-height="bt.tinggi" rx="3"/>
+                                            <text class="o_hr_agent_grafik_nilai" t-att-x="bt.xNilai" t-att-y="bt.y + bt.tinggi / 2 + 4" t-esc="bt.teksNilai"/>
+                                        </g>
+                                    </svg>
+                                </div>
+                                <div t-if="gr and gr.jenis === 'garis'" class="o_hr_agent_grafik">
+                                    <div class="small text-muted mb-1" t-esc="gr.judul"/>
+                                    <svg t-att-viewBox="'0 0 ' + gr.lebar + ' ' + gr.tinggi" role="img" t-att-aria-label="gr.judul">
+                                        <line class="o_hr_agent_grafik_sumbu" t-att-x1="gr.kiri" t-att-y1="gr.bawahArea" t-att-x2="gr.kananArea" t-att-y2="gr.bawahArea"/>
+                                        <line class="o_hr_agent_grafik_sumbu o_hr_agent_grafik_bantu" t-att-x1="gr.kiri" t-att-y1="gr.atas" t-att-x2="gr.kananArea" t-att-y2="gr.atas"/>
+                                        <text class="o_hr_agent_grafik_nilai" x="0" t-att-y="gr.atas + 4" t-esc="gr.teksMaks"/>
+                                        <text class="o_hr_agent_grafik_nilai" x="0" t-att-y="gr.bawahArea + 4">0</text>
+                                        <polyline class="o_hr_agent_grafik_garis" t-att-points="gr.poin"/>
+                                        <g t-foreach="gr.titik" t-as="tt" t-key="tt_index">
+                                            <circle class="o_hr_agent_grafik_titik" t-att-cx="tt.x" t-att-cy="tt.y" r="3.5">
+                                                <title t-esc="tt.label + ': ' + tt.nilaiLengkap"/>
+                                            </circle>
+                                            <text t-if="tt.tampilLabel" class="o_hr_agent_grafik_label" t-att-x="tt.x" t-att-y="gr.yLabelX" text-anchor="middle" t-esc="tt.label"/>
+                                        </g>
+                                    </svg>
+                                </div>
+
+                                <div t-if="!l.grafik or l.tampilan === 'tabel'" class="o_hr_agent_tabel_isi">
                                     <table class="table table-sm table-striped mb-0">
                                         <thead>
                                             <tr>

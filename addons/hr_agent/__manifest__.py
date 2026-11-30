@@ -13,6 +13,7 @@
     ],
     "assets": {
         "web.assets_backend": [
+            "hr_agent/static/src/chat/grafik.js",
             "hr_agent/static/src/chat/chat.js",
             "hr_agent/static/src/chat/chat.xml",
             "hr_agent/static/src/chat/chat.scss",

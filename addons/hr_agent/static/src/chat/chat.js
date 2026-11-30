@@ -9,6 +9,7 @@ import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 import { user } from "@web/core/user";
 import { escape } from "@web/core/utils/strings";
+import { buatGrafik } from "@hr_agent/chat/grafik";
 
 const NAMA_TOOL = {
     profil_saya: "Profil saya",
@@ -136,6 +137,11 @@ export class HrAgentChat extends Component {
             .map((p) => ({ peran: p.peran, teks: p.teks }));
         this.tambahPesan({ peran: "user", teks });
         this.state.input = "";
+        // Dikosongkan langsung juga: jika teks ditempel lalu Enter ditekan sebelum OWL sempat
+        // menggambar ulang, t-model tidak melihat perubahan dan teks lama tetap tertinggal.
+        if (this.inputRef.el) {
+            this.inputRef.el.value = "";
+        }
         this.state.memuat = true;
         try {
             const hasil = await rpc("/hr_agent/chat", {
@@ -151,7 +157,11 @@ export class HrAgentChat extends Component {
                     teks: hasil.jawaban,
                     jejak: hasil.jejak,
                     usulan: hasil.usulan.map((u) => ({ ...u, status: "menunggu", pesan: "" })),
-                    lampiran: hasil.lampiran || [],
+                    // Jenis grafik dipilih oleh kode (bukan AI) dari bentuk data hasil query.
+                    lampiran: (hasil.lampiran || []).map((l) => {
+                        const grafik = buatGrafik(l);
+                        return { ...l, grafik, tampilan: grafik ? "grafik" : "tabel" };
+                    }),
                     info: `${hasil.model} · ${hasil.detik} dtk`,
                 });
             }

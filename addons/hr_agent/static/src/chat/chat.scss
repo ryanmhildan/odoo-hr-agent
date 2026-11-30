@@ -168,6 +168,67 @@
     }
 }
 
+.o_hr_agent_pilih_tampilan {
+    display: flex;
+    padding: 0.375rem 0.5rem 0;
+}
+
+.o_hr_agent_grafik {
+    padding: 0.5rem;
+
+    svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+    }
+}
+
+.o_hr_agent_grafik_batang {
+    fill: var(--primary, #714b67);
+    opacity: 0.85;
+}
+
+.o_hr_agent_grafik_garis {
+    fill: none;
+    stroke: var(--primary, #714b67);
+    stroke-width: 2;
+}
+
+.o_hr_agent_grafik_titik {
+    fill: var(--primary, #714b67);
+}
+
+.o_hr_agent_grafik_sumbu {
+    stroke: var(--border-color, #dee2e6);
+    stroke-width: 1;
+}
+
+.o_hr_agent_grafik_bantu {
+    stroke-dasharray: 3 3;
+}
+
+.o_hr_agent_grafik_label,
+.o_hr_agent_grafik_nilai {
+    font-size: 11px;
+    fill: var(--body-color, #212529);
+}
+
+.o_hr_agent_grafik_nilai {
+    fill: var(--gray-600, #6c757d);
+}
+
+.o_hr_agent_angka_besar {
+    padding: 0.75rem;
+    text-align: center;
+}
+
+.o_hr_agent_angka {
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
 .o_hr_agent_tabel_kaki {
     padding: 0.375rem 0.5rem;
     border-top: 1px solid var(--border-color, #dee2e6);
