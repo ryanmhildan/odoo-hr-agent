@@ -30,6 +30,7 @@ class KlienAgent:
                           {"db": DB, "login": f"{login}@{DOMAIN}", "password": password})
         if not hasil.get("uid"):
             raise RuntimeError(f"Login gagal untuk {login}")
+        self.uid = hasil["uid"]
         self.nama = hasil.get("name")
 
     def _rpc(self, path: str, params: dict, timeout: int = 300) -> dict:

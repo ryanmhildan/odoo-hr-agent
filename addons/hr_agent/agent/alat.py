@@ -216,8 +216,9 @@ def ajukan_cuti(env, jenis_cuti, tanggal_mulai, tanggal_selesai, alasan=None):
         "status": "BELUM DIAJUKAN - menunggu konfirmasi user",
         "usulan_id": usulan.id,
         "ringkasan": ringkasan,
-        "instruksi": "Sampaikan ringkasan ini dan minta user menekan tombol Konfirmasi di bawah pesan. "
-                     "Jangan katakan cuti sudah diajukan.",
+        # Ditulis sebagai FAKTA, bukan kalimat perintah: model kecil cenderung menyalin
+        # kalimat perintah dari hasil tool apa adanya ke user.
+        "langkah_berikutnya": "User perlu menekan tombol Konfirmasi di bawah pesan ini agar cuti benar-benar diajukan.",
     }
 
 
@@ -249,8 +250,9 @@ def daftar_alat(env, penyedia: str) -> list[Alat]:
                     ["pertanyaan"]),
              # RAG memakai penyedia LLM yang sama dengan agent, agar perbandingan model adil.
              lambda env, pertanyaan: tanya_kebijakan(env, pertanyaan, penyedia)),
-        Alat("ajukan_cuti", "Menyiapkan pengajuan cuti untuk user yang sedang login. TIDAK langsung mengajukan: "
-                            "hasilnya usulan yang baru dijalankan setelah user menekan tombol Konfirmasi.",
+        Alat("ajukan_cuti", "Menyiapkan pengajuan cuti HANYA untuk user yang sedang login sendiri (tidak bisa untuk "
+                            "orang lain). TIDAK langsung mengajukan: hasilnya usulan yang baru dijalankan setelah "
+                            "user menekan tombol Konfirmasi.",
              _objek({"jenis_cuti": {"type": "string", "enum": jenis_cuti},
                      "tanggal_mulai": tanggal, "tanggal_selesai": tanggal,
                      "alasan": {"type": "string", "description": "Alasan singkat (opsional)"}},

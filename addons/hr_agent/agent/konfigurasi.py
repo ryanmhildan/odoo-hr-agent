@@ -15,8 +15,9 @@ BATAS_WAKTU_LLM = 120  # detik
 
 
 def penyedia_bawaan() -> str:
-    p = os.getenv("LLM_PROVIDER", "ollama").lower()
-    return p if p in PENYEDIA else "ollama"
+    # Gemini bawaan karena unggul jelas di eval (README). Ollama untuk data yang tidak boleh keluar.
+    p = os.getenv("LLM_PROVIDER", "gemini").lower()
+    return p if p in PENYEDIA else "gemini"
 
 
 def nama_model(penyedia: str) -> str:
