@@ -19,7 +19,8 @@ Panduan untuk siapa pun yang ikut mengerjakan Odoo HR Agent. Baca [README.md](RE
 
 Ikuti bagian **Menjalankan Proyek** di README. Hal yang perlu diperhatikan:
 - Buat `.env` dari `.env.example`, lalu isi password acak dan **API key Gemini milik sendiri** dari https://aistudio.google.com.
-- Tool `tanya_kebijakan` butuh [hybrid-rag-hr-assistant](https://github.com/ryanmhildan/hybrid-rag-hr-assistant) yang berjalan di `127.0.0.1:8000`. Tanpa layanan itu, fitur lain tetap jalan dan tool tersebut mengembalikan galat.
+- Setelah seed, jalankan `.\scripts\jalankan.ps1 impor_kebijakan.py` untuk mengisi dokumen kebijakan (RAG berjalan di dalam Odoo, tidak perlu layanan lain).
+- Jika sebelumnya sudah memakai image `postgres:16`: jalankan `docker compose pull db` dan `docker compose build` (image Odoo kini berisi fastembed), lalu ikuti catatan *Memperbarui instalasi lama* di README.
 - Setelah mengubah file Python di `addons/hr_agent`, jalankan `docker compose restart odoo`. Kalau mengubah manifest, model, atau file XML, jalankan juga:
   ```powershell
   docker compose exec odoo sh -c 'odoo -d hr_agent -u hr_agent --db_host=$HOST --db_user=$USER --db_password=$PASSWORD --stop-after-init --no-http'

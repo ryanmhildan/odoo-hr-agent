@@ -1,2 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 akses_usulan_user,hr.agent.usulan user,model_hr_agent_usulan,base.group_user,1,0,1,0
+akses_dokumen_user,hr.kebijakan.dokumen user,model_hr_kebijakan_dokumen,base.group_user,1,0,0,0
+akses_dokumen_hr_manager,hr.kebijakan.dokumen hr manager,model_hr_kebijakan_dokumen,hr.group_hr_manager,1,1,1,1
+akses_potongan_user,hr.kebijakan.potongan user,model_hr_kebijakan_potongan,base.group_user,1,0,0,0

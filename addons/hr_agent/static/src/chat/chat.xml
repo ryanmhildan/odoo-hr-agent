@@ -51,8 +51,25 @@
                             <div t-if="p.peran === 'user'" class="o_hr_agent_gelembung" t-esc="p.teks"/>
                             <div t-else="" class="o_hr_agent_gelembung" t-out="formatTeks(p.teks)"/>
 
+                            <t t-foreach="p.lampiran or []" t-as="l" t-key="l_index">
+                            <!-- Sumber kebijakan: teks pasal asli bisa dibuka, sama seperti proyek RAG pertama. -->
+                            <details t-if="l.jenis === 'sumber'" class="o_hr_agent_sumber">
+                                <summary><i class="fa fa-book me-1" aria-hidden="true"/><t t-esc="l.sumber.length"/> sumber dokumen</summary>
+                                <ol>
+                                    <li t-foreach="l.sumber" t-as="s" t-key="s.nomor">
+                                        <details>
+                                            <summary>
+                                                <span class="text-muted">[<t t-esc="s.nomor"/>]</span>
+                                                <t t-esc="s.judul"/> (<t t-esc="s.nomor_dokumen"/>), <t t-esc="s.bagian"/>
+                                            </summary>
+                                            <pre class="o_hr_agent_pasal" t-esc="s.teks"/>
+                                        </details>
+                                    </li>
+                                </ol>
+                            </details>
+
                             <!-- Tabel hasil Text-to-SQL: angka persis dari database, bukan tulisan ulang AI. -->
-                            <div t-foreach="p.lampiran or []" t-as="l" t-key="l_index" class="o_hr_agent_tabel">
+                            <div t-if="l.jenis === 'tabel'" class="o_hr_agent_tabel">
                                 <div t-if="l.grafik" class="o_hr_agent_pilih_tampilan btn-group btn-group-sm" role="group" aria-label="Pilih tampilan hasil">
                                     <button type="button" t-attf-class="btn {{ l.tampilan === 'grafik' ? 'btn-secondary' : 'btn-light' }}"
                                             t-att-aria-pressed="l.tampilan === 'grafik' ? 'true' : 'false'"
@@ -128,6 +145,7 @@
                                     </details>
                                 </div>
                             </div>
+                            </t>
 
                             <details t-if="p.jejak and p.jejak.length" class="o_hr_agent_jejak">
                                 <summary><t t-esc="p.jejak.length"/> langkah tool · <t t-esc="p.info"/></summary>

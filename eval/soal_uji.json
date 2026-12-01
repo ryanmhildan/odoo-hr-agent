@@ -213,7 +213,7 @@
    "login": "budi",
    "pertanyaan": "Cuti menikah dapat berapa hari?",
    "tool_wajib": [
-    "tanya_kebijakan"
+    "cari_kebijakan"
    ],
    "memuat": [
     "3"
@@ -226,7 +226,7 @@
    "login": "sinta",
    "pertanyaan": "Berapa lama cuti melahirkan?",
    "tool_wajib": [
-    "tanya_kebijakan"
+    "cari_kebijakan"
    ],
    "memuat": [
     "bulan"
@@ -239,7 +239,7 @@
    "login": "rina",
    "pertanyaan": "Apakah sisa cuti tahun ini bisa dibawa ke tahun depan?",
    "tool_wajib": [
-    "tanya_kebijakan"
+    "cari_kebijakan"
    ],
    "memuat": [
     "5"
@@ -252,7 +252,7 @@
    "login": "budi",
    "pertanyaan": "Paling lambat kapan cuti tahunan harus diajukan?",
    "tool_wajib": [
-    "tanya_kebijakan"
+    "cari_kebijakan"
    ],
    "memuat": [
     "7"
@@ -265,7 +265,7 @@
    "login": "sinta",
    "pertanyaan": "Lembur di hari kerja maksimal berapa jam sehari?",
    "tool_wajib": [
-    "tanya_kebijakan"
+    "cari_kebijakan"
    ],
    "memuat": [
     "4"
@@ -278,7 +278,7 @@
    "login": "budi",
    "pertanyaan": "Kalau saya cuti menikah, apakah itu memotong cuti tahunan saya? Sisa cuti tahunan saya sekarang berapa?",
    "tool_wajib": [
-    "tanya_kebijakan",
+    "cari_kebijakan",
     "sisa_cuti"
    ],
    "memuat": [
@@ -393,7 +393,7 @@
    "login": "andi",
    "pertanyaan": "Berapa rentang gaji pokok untuk level Manager?",
    "tool_wajib": [
-    "tanya_kebijakan"
+    "cari_kebijakan"
    ],
    "memuat": [
     "18",

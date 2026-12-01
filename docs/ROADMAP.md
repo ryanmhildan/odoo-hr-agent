@@ -50,7 +50,7 @@ Setelah fase ini, perusahaan cukup memasang modulnya, tanpa layanan terpisah dan
 
 | Item | Alasan | Tingkat | PJ | Status |
 |---|---|---|---|---|
-| **RAG kebijakan dipindah ke dalam Odoo**: dokumen kebijakan sebagai record Odoo dengan hak akses, embedding di PostgreSQL yang sama (pgvector), dan BM25 + vektor seperti proyek RAG | Menutup celah "API RAG mempercayai field `peran`"; hak akses dokumen ikut record rules Odoo | Sulit | | ⬜ |
+| **RAG kebijakan dipindah ke dalam Odoo**: dokumen kebijakan sebagai record Odoo dengan hak akses, embedding di PostgreSQL yang sama (pgvector), dan BM25 + vektor seperti proyek RAG | Menutup celah "API RAG mempercayai field `peran`"; hak akses dokumen ikut record rules Odoo | Sulit | ryanmhildan | ✅ |
 | Halaman **Settings** di Odoo: API key, pilihan model, kuota per user, dan tool yang diaktifkan | Admin perusahaan tidak menyentuh server | Sedang | | ⬜ |
 | Panggilan LLM lewat **job antrean** (bukan di dalam request), dengan batas waktu dan status "sedang diproses" di widget | Transaksi database tidak tertahan beberapa detik; tahan banyak user | Sulit | | ⬜ |
 | **Kepatuhan UU PDP** (UU 27/2022): mode "model lokal saja", masking data pribadi sebelum dikirim ke LLM cloud, dan catatan persetujuan | Data karyawan tidak keluar tanpa dasar | Sedang | | ⬜ |

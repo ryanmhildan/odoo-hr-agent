@@ -250,6 +250,39 @@
     font-size: 0.75rem;
 }
 
+.o_hr_agent_sumber {
+    width: 88%;
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+
+    > summary {
+        cursor: pointer;
+        color: var(--gray-600, #6c757d);
+    }
+
+    ol {
+        list-style: none;
+        padding-left: 0.25rem;
+        margin: 0.25rem 0 0;
+    }
+
+    li summary {
+        cursor: pointer;
+    }
+}
+
+.o_hr_agent_pasal {
+    margin: 0.25rem 0 0.5rem;
+    padding: 0.5rem;
+    max-height: 12rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    font-family: inherit;
+    font-size: 0.75rem;
+    background-color: var(--gray-100, #f8f9fa);
+    border-radius: 0.25rem;
+}
+
 .o_hr_agent_usulan {
     width: 88%;
     margin-top: 0.5rem;

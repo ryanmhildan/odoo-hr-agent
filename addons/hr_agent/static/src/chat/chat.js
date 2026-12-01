@@ -16,7 +16,7 @@ const NAMA_TOOL = {
     sisa_cuti: "Saldo cuti",
     daftar_cuti: "Daftar cuti",
     cari_karyawan: "Direktori karyawan",
-    tanya_kebijakan: "Kebijakan HR",
+    cari_kebijakan: "Cari kebijakan HR",
     ajukan_cuti: "Siapkan pengajuan cuti",
 };
 
@@ -159,7 +159,7 @@ export class HrAgentChat extends Component {
                     usulan: hasil.usulan.map((u) => ({ ...u, status: "menunggu", pesan: "" })),
                     // Jenis grafik dipilih oleh kode (bukan AI) dari bentuk data hasil query.
                     lampiran: (hasil.lampiran || []).map((l) => {
-                        const grafik = buatGrafik(l);
+                        const grafik = l.jenis === "tabel" ? buatGrafik(l) : null;
                         return { ...l, grafik, tampilan: grafik ? "grafik" : "tabel" };
                     }),
                     info: `${hasil.model} · ${hasil.detik} dtk`,

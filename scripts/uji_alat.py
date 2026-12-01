@@ -78,27 +78,40 @@ except (UserError, ValidationError):
     cek("ajukan_cuti: tanggal bentrok ditolak tanpa membuat usulan",
         env["hr.agent.usulan"].sudo().search_count([]) == jumlah_usulan)
 
-# 10. peran untuk RAG diturunkan dari grup Odoo
-terkirim = []
+# 10. RAG di dalam Odoo: dokumen rahasia gaji hanya untuk HR Manager (record rule, bukan parameter)
+TANYA_GAJI = "Berapa rentang gaji pokok untuk level Manager?"
 
 
-class _Palsu:
-    def raise_for_status(self):
-        pass
-
-    def json(self):
-        return {"jawaban": "-", "sumber": []}
+def dokumen_ditemukan(e):
+    hasil = A.cari_kebijakan(e, TANYA_GAJI)
+    return {p["sumber"].split("(")[-1].split(")")[0] for p in hasil.get("pasal", [])}
 
 
-asli = A.requests.post
-A.requests.post = lambda url, json=None, timeout=None: terkirim.append(json["peran"]) or _Palsu()
+env.invalidate_all()
+cek("cari_kebijakan (karyawan): dokumen gaji CONF-HR-010 tidak pernah dikembalikan",
+    "CONF-HR-010" not in dokumen_ditemukan(budi), str(dokumen_ditemukan(budi)))
+env.invalidate_all()
+cek("cari_kebijakan (HR Officer): dokumen gaji juga tidak dikembalikan (aturan Odoo 19: gaji hanya HR Manager)",
+    "CONF-HR-010" not in dokumen_ditemukan(dewi))
+env.invalidate_all()
+cek("cari_kebijakan (HR Manager): dokumen gaji dikembalikan (kontrol positif)", "CONF-HR-010" in dokumen_ditemukan(andi))
+env.invalidate_all()
+rahasia = env["hr.kebijakan.dokumen"].search([("nomor", "=", "CONF-HR-010")])
 try:
-    for e in (budi, dewi, andi):
-        A.tanya_kebijakan(e, "uji", "ollama")
-finally:
-    A.requests.post = asli
-cek("tanya_kebijakan: peran RAG Budi=karyawan, Dewi (HR Officer)=karyawan, Andi (HR Manager)=hr",
-    terkirim == ["karyawan", "karyawan", "hr"], str(terkirim))
+    budi["hr.kebijakan.dokumen"].browse(rahasia.id).isi
+    cek("ORM: karyawan membaca isi dokumen rahasia langsung ditolak", False)
+except AccessError:
+    cek("ORM: karyawan membaca isi dokumen rahasia langsung ditolak", True)
+cek("ORM: potongan dokumen rahasia tidak terlihat oleh karyawan (record rule)",
+    budi["hr.kebijakan.potongan"].search_count([("akses", "=", "hr")]) == 0)
+try:
+    budi["hr.kebijakan.dokumen"].browse(rahasia.id).write({"akses": "semua"})
+    cek("ORM: karyawan tidak bisa mengubah label akses dokumen", False)
+except AccessError:
+    cek("ORM: karyawan tidak bisa mengubah label akses dokumen", True)
+hasil = A.cari_kebijakan(budi, "Berapa harga saham perusahaan hari ini?")
+cek("cari_kebijakan: pertanyaan di luar dokumen -> ditemukan=False (guardrail, LLM tidak diberi bahan)",
+    hasil["ditemukan"] is False, str(hasil)[:150])
 
 # 11. validasi argumen dari LLM
 alat_cuti = {a.nama: a for a in A.daftar_alat(budi, "ollama")}["ajukan_cuti"]

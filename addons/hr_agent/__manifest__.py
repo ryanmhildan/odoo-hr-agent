@@ -6,10 +6,11 @@
     "author": "ryanmhildan",
     "license": "LGPL-3",
     "depends": ["hr", "hr_holidays", "web"],
-    "external_dependencies": {"python": ["sqlglot"]},
+    "external_dependencies": {"python": ["sqlglot", "fastembed"]},
     "data": [
         "security/ir.model.access.csv",
         "security/aturan.xml",
+        "views/kebijakan_views.xml",
     ],
     "assets": {
         "web.assets_backend": [
