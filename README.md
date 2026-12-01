@@ -2,6 +2,7 @@
 
 # Odoo HR Agent: AI Agent di dalam Odoo yang Menghormati Hak Akses
 
+[![Uji keamanan](https://github.com/ryanmhildan/odoo-hr-agent/actions/workflows/uji-keamanan.yml/badge.svg)](https://github.com/ryanmhildan/odoo-hr-agent/actions/workflows/uji-keamanan.yml)
 ![Odoo](https://img.shields.io/badge/Odoo-19%20Community-714B67?logo=odoo&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![OWL](https://img.shields.io/badge/Frontend-OWL-875A7B)
@@ -63,7 +64,7 @@ Agent bertindak **atas nama user yang login**, jadi grup dan record rules Odoo t
   - pilihan model;
   - teks yang di-escape sebelum diformat (anti-XSS lewat data).
 - **Fakta dihitung kode.** Saldo cuti dirangkai menjadi kalimat ("sisa 7 hari; 3 hari menunggu; jadi 4 jika disetujui"), dan tanggal "minggu ini" atau "minggu depan" dihitung sebelum masuk prompt.
-- **Evaluasi otomatis:** 76 uji keamanan tanpa LLM, 34 soal retrieval kebijakan, 40 soal end-to-end yang dijalankan sebagai 5 user berbeda, dan 21 soal execution accuracy Text-to-SQL.
+- **Evaluasi otomatis:** 78 uji keamanan tanpa LLM, 34 soal retrieval kebijakan, 40 soal end-to-end yang dijalankan sebagai 5 user berbeda, dan 21 soal execution accuracy Text-to-SQL.
 
 ## Arsitektur
 
@@ -108,7 +109,7 @@ flowchart LR
 
 Keamanan yang ditegakkan kode harus terbukti **walaupun model diganti atau dibobol**, jadi bagian ini diuji tanpa LLM.
 
-Total **76/76 lulus**.
+Total **78/78 lulus** (76 uji aturan + 2 pemeriksaan bahwa skrip uji di dalam Odoo berjalan sampai selesai).
 
 | Lapis | Contoh uji | Hasil |
 |---|---|---|
@@ -247,7 +248,7 @@ Saat modul dipasang, view analitik dan role `analitik_hr`/`analitik_hr_manager` 
 ### Evaluasi
 
 ```powershell
-python -m eval.uji_keamanan                         # 76 uji keamanan tanpa LLM (termasuk RAG dan Text-to-SQL)
+python -m eval.uji_keamanan                         # 78 uji keamanan tanpa LLM (termasuk RAG dan Text-to-SQL)
 python -m eval.jalankan_eval_kebijakan              # retrieval kebijakan: hit@4 vektor vs hybrid, kebocoran
 python -m eval.jalankan_eval_sql --semua            # Text-to-SQL: 17 soal + 4 penolakan, kedua model
 python -m eval.juri                                 # validasi juri (4 kasus)
@@ -255,6 +256,16 @@ python -m eval.jalankan_eval --semua                # 40 soal, kedua model
 python -m eval.jalankan_eval --penyedia gemini --id D01 S08
 python -m eval.coba budi "Sisa cuti saya berapa?"   # coba satu pertanyaan dari terminal
 ```
+
+### CI (GitHub Actions)
+
+Setiap Pull Request dan push ke `main` menjalankan [`.github/workflows/uji-keamanan.yml`](.github/workflows/uji-keamanan.yml) di Odoo yang **baru dipasang dari nol**: build image, pasang modul, seed data fiktif, impor dokumen kebijakan, lalu dua pemeriksaan tanpa LLM:
+1. `python -m eval.uji_keamanan`: semua uji keamanan harus lulus. Skrip uji di dalam Odoo wajib mencetak penanda `SELESAI`, jadi skrip yang crash di tengah dihitung gagal, bukan dianggap lulus diam-diam.
+2. `python -m eval.jalankan_eval_kebijakan --minimal-hit 26`: **0 potongan rahasia bocor** dan hit@4 hybrid tidak turun dari 26/29.
+
+Job ini dijadikan *required status check* di ruleset `main`, sehingga PR yang melanggar aturan keamanan tidak bisa di-merge. CI tidak memanggil LLM: tidak butuh API key (aman untuk PR dari fork) dan tidak memakai kuota. Eval yang memakai LLM tetap dijalankan manual dan angkanya ditulis di PR.
+
+Di Linux/macOS, pakai `bash scripts/jalankan.sh seed.py` sebagai pengganti `jalankan.ps1`.
 
 ## Struktur Proyek
 
@@ -342,5 +353,6 @@ Rencana lengkap per fase ada di [docs/ROADMAP.md](docs/ROADMAP.md).
 - [ ] Reranker untuk 3 kasus istilah yang masih gagal di retrieval (warisan proyek 1)
 - [ ] Panggilan LLM terjadi di dalam request Odoo, sehingga transaksi database terbuka beberapa detik. Untuk banyak user, pindahkan ke antrean job
 - [ ] Riwayat percakapan tersimpan di server dan audit log aksi agent
+- [x] CI GitHub Actions: uji keamanan dan eval retrieval tanpa LLM di setiap PR, sebagai syarat merge
 - [ ] Eval diulang beberapa kali per versi untuk mengukur variasi, serta juri dari penyedia yang berbeda dengan model yang diuji
 - [ ] Tangkapan layar demo di `docs/`

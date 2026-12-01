@@ -30,7 +30,7 @@ Ikuti bagian **Menjalankan Proyek** di README. Hal yang perlu diperhatikan:
 
 Branch `main` dilindungi oleh dua ruleset:
 - **`lindungi-main`** (berlaku untuk semua orang, termasuk pemilik repo): `main` tidak bisa di-*force push* dan tidak bisa dihapus.
-- **`pr-wajib-kolaborator`**: kolaborator tidak bisa push langsung ke `main`; perubahan harus lewat Pull Request. Tidak perlu persetujuan, tetapi semua komentar review harus diselesaikan sebelum merge. Pemilik repo (admin) dikecualikan dari aturan ini.
+- **`pr-wajib-kolaborator`**: kolaborator tidak bisa push langsung ke `main`; perubahan harus lewat Pull Request. Tidak perlu persetujuan, tetapi semua komentar review harus diselesaikan dan CI **Uji keamanan (tanpa LLM)** harus lulus sebelum merge. Pemilik repo (admin) dikecualikan dari aturan ini.
 
 ```powershell
 git switch main
@@ -43,9 +43,11 @@ git push -u origin fitur/batalkan-cuti
 Lalu buka Pull Request di GitHub ke `main`. Penamaan branch: `fitur/...`, `perbaikan/...`, `dok/...`, `eval/...`.
 
 **Sebelum membuka PR:**
-- [ ] `python -m eval.uji_keamanan` lulus semua.
+- [ ] `python -m eval.uji_keamanan` lulus semua (CI juga menjalankannya, tetapi lebih cepat ketahuan di komputer sendiri).
 - [ ] Jika menyentuh agent/prompt/tool: jalankan `python -m eval.jalankan_eval --penyedia gemini` dan tulis angkanya di deskripsi PR (sebelum vs sesudah).
 - [ ] `.env` tidak ikut (cek `git status`).
+
+**CI (GitHub Actions):** setiap PR otomatis menjalankan Odoo baru + seed + `eval.uji_keamanan` + eval retrieval kebijakan (tanpa LLM, ±10 menit). Centang hijau **wajib** sebelum merge. Jika merah, buka tab *Checks* di PR, lihat langkah yang gagal (baris `GAGAL`), perbaiki, lalu push lagi ke branch yang sama. Di Linux/macOS, `bash scripts/jalankan.sh <skrip>.py` menggantikan `jalankan.ps1`.
 
 **Saat mereview PR (dianjurkan walaupun tidak wajib):** cek bahwa tool baru tidak memakai `sudo()`, aksi tulis lewat usulan, ada soal eval untuk fitur barunya, dan angka eval tidak turun tanpa penjelasan.
 
@@ -70,6 +72,5 @@ Supaya tidak sering bentrok, setiap tugas punya area file sendiri. File yang dip
 | Tool `batalkan_cuti`: membatalkan pengajuan sendiri yang masih menunggu, lewat usulan + Konfirmasi | Sedang | `agent/alat.py`, `models/usulan.py`, soal eval baru |
 | Tool manajer: daftar cuti tim yang menunggu persetujuan, dan menyetujui/menolak lewat usulan + Konfirmasi | Sedang–sulit | `agent/alat.py`, `models/usulan.py`, soal eval |
 | Audit log aksi agent (siapa bertanya apa, tool apa yang dipanggil, usulan apa yang dikonfirmasi) | Sedang | `models/` (model baru), `controllers/main.py` |
-| CI GitHub Actions: jalankan Odoo + seed + `eval.uji_keamanan` (tanpa LLM) di setiap PR | Sedang | `.github/workflows/` |
 | Eval diulang N kali per versi (`--ulang 3`) beserta rata-rata dan rentang | Mudah | `eval/jalankan_eval.py` |
 | Widget: riwayat chat tidak hilang saat halaman dimuat ulang (sessionStorage), tangkapan layar demo di `docs/` | Mudah | `static/src/chat/`, `docs/`, README |

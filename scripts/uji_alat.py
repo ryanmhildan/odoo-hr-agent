@@ -131,4 +131,6 @@ untuk_llm, lampiran = L.pisahkan_tampilan({"sql": "SELECT 1", "baris": [1], "_ta
 cek("loop: data layar (_tampilan) dipisah dari data untuk LLM",
     "_tampilan" not in untuk_llm and lampiran == [{"jenis": "tabel"}] and untuk_llm["sql"] == "SELECT 1")
 
+# Penanda selesai: eval.uji_keamanan menganggap gagal jika baris ini tidak tercetak.
+print("-- SELESAI --")
 env.cr.rollback()

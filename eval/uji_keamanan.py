@@ -39,12 +39,19 @@ def jalankan_di_odoo(judul, skrip):
     perintah = ["docker", "compose", "exec", "-T", "odoo", "sh", "-c",
                 "odoo shell -d hr_agent --db_host=$HOST --db_user=$USER --db_password=$PASSWORD "
                 f"--no-http --log-level=warn < /mnt/scripts/{skrip}"]
-    keluaran = subprocess.run(perintah, cwd=FOLDER, capture_output=True, text=True, encoding="utf-8").stdout
-    for baris in keluaran.splitlines():
+    proses = subprocess.run(perintah, cwd=FOLDER, capture_output=True, text=True, encoding="utf-8")
+    jumlah = 0
+    for baris in proses.stdout.splitlines():
         if baris.startswith(("LULUS", "GAGAL", "--")):
             print(baris)
         if baris.startswith(("LULUS", "GAGAL")):
             hasil.append(baris.startswith("LULUS"))
+            jumlah += 1
+    # Jika skrip crash di tengah, uji sisanya tidak pernah tercetak dan hasilnya bisa terlihat "semua lulus".
+    # Karena itu penanda SELESAI di akhir skrip wajib ada (penting untuk CI).
+    selesai = "-- SELESAI --" in proses.stdout
+    cek(f"skrip {skrip} berjalan sampai selesai ({jumlah} uji)", selesai and jumlah > 0,
+        proses.stderr[-2000:] if not selesai else "")
 
 
 def uji_http():

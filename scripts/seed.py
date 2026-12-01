@@ -1,4 +1,4 @@
-﻿"""Isi Odoo dengan data HR fiktif PT Nusantara Digital Solusi.
+"""Isi Odoo dengan data HR fiktif PT Nusantara Digital Solusi.
 
 Dijalankan di dalam container lewat `odoo shell` (variabel `env` disediakan Odoo,
 dengan hak superuser):

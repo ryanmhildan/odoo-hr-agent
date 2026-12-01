@@ -37,7 +37,7 @@ Sebuah fitur baru dianggap selesai jika:
 | Persetujuan manajer: "cuti tim yang menunggu persetujuan saya", lalu setujui/tolak lewat kartu Konfirmasi | Manajer | Sedang–sulit | | ⬜ |
 | Audit log: siapa bertanya apa, tool yang dipanggil dan statusnya, usulan yang dikonfirmasi atau dibatalkan. Hanya terbaca HR Manager | HR, auditor | Sedang | | ⬜ |
 | Pengingat cuti hangus: sisa carry-over yang harus dipakai sebelum 31 Maret | Karyawan | Mudah | | ⬜ |
-| CI GitHub Actions: Odoo + seed + `eval.uji_keamanan` di setiap PR, dijadikan *required status check* | Tim | Sedang | | ⬜ |
+| CI GitHub Actions: Odoo + seed + `eval.uji_keamanan` + eval retrieval di setiap PR, dijadikan *required status check* | Tim | Sedang | ryanmhildan | ✅ |
 | Eval diulang N kali per versi (rata-rata dan rentang), dan juri dari penyedia yang berbeda dengan model yang diuji | Tim | Mudah | | ⬜ |
 | Riwayat chat tidak hilang saat halaman dimuat ulang; tangkapan layar demo di `docs/` | Karyawan | Mudah | | ⬜ |
 | Hasil Text-to-SQL tampil sebagai tabel di widget beserta SQL-nya | HR | Mudah | ryanmhildan | ✅ |
