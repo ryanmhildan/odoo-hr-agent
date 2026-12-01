@@ -1,0 +1,82 @@
+# CI: setiap PR dan push ke main menjalankan uji keamanan TANPA LLM pada Odoo yang baru dipasang.
+#
+# Alurnya sama dengan setup di README: build image -> pasang modul -> seed data fiktif ->
+# impor dokumen kebijakan -> uji. Tidak butuh API key (LLM tidak dipanggil), jadi aman juga untuk
+# PR dari fork, dan tidak memakai kuota Gemini.
+#
+# Job ini dijadikan "required status check" di ruleset GitHub: PR tidak bisa di-merge jika gagal.
+name: Uji keamanan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Token GitHub hanya boleh membaca isi repo.
+permissions:
+  contents: read
+
+# Push baru ke PR yang sama membatalkan run lama yang belum selesai.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  uji-keamanan:
+    name: Uji keamanan (tanpa LLM)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Buat .env khusus CI (password acak, tanpa API key)
+        run: |
+          cp .env.example .env
+          for kunci in POSTGRES_PASSWORD ODOO_ADMIN_PASSWORD PASSWORD_USER_UJI \
+                       ANALITIK_HR_PASSWORD ANALITIK_HR_MANAGER_PASSWORD; do
+            sed -i "s|^${kunci}=.*|${kunci}=$(openssl rand -hex 16)|" .env
+          done
+
+      # Image berisi Odoo + sqlglot + fastembed + model embedding (~220 MB). Layer-nya disimpan di
+      # cache GitHub Actions, jadi build hanya lama saat Dockerfile berubah.
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image Odoo
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: odoo-hr-agent:19.0
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Pasang modul hr_agent di database baru
+        run: |
+          docker compose up -d db
+          docker compose run --rm odoo odoo -d hr_agent -i hr,hr_holidays,hr_agent \
+            --load-language=id_ID --stop-after-init
+
+      - name: Jalankan Odoo, isi data fiktif dan dokumen kebijakan
+        run: |
+          docker compose up -d --no-build odoo
+          bash scripts/jalankan.sh seed.py
+          bash scripts/jalankan.sh impor_kebijakan.py
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pasang dependensi skrip eval
+        run: pip install requests
+
+      - name: Tunggu Odoo siap menerima request
+        run: timeout 120 bash -c 'until curl -sf http://localhost:8069/web/login > /dev/null; do sleep 2; done'
+
+      - name: Uji keamanan (tool, Text-to-SQL, endpoint HTTP)
+        run: python -m eval.uji_keamanan
+
+      - name: Eval retrieval kebijakan (0 kebocoran, hit@4 hybrid minimal 26/29)
+        run: python -m eval.jalankan_eval_kebijakan --minimal-hit 26
+
+      - name: Log Odoo (hanya jika gagal)
+        if: failure()
+        run: docker compose logs --tail=300 odoo

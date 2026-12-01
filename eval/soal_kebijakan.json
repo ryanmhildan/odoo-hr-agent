@@ -1,0 +1,277 @@
+{
+ "catatan": "Di-port dari proyek hybrid-rag-hr-assistant (eval/pertanyaan_uji.json) agar hit@4 bisa dibandingkan. peran karyawan -> login budi, hr -> login andi (HR Manager). dokumen null = pertanyaan yang tidak ada jawabannya di dokumen.",
+ "soal": [
+  {
+   "id": "R01",
+   "pertanyaan": "Berapa hari cuti kalau saya menikah?",
+   "login": "budi",
+   "dokumen": "PER-HR-001",
+   "bagian": "Pasal 4",
+   "kategori": "umum"
+  },
+  {
+   "id": "R02",
+   "pertanyaan": "Berapa jatah cuti tahunan karyawan tetap?",
+   "login": "budi",
+   "dokumen": "PER-HR-001",
+   "bagian": "Pasal 1",
+   "kategori": "umum"
+  },
+  {
+   "id": "R03",
+   "pertanyaan": "Sisa cuti saya tahun ini boleh dibawa ke tahun depan?",
+   "login": "budi",
+   "dokumen": "PER-HR-001",
+   "bagian": "Pasal 3",
+   "kategori": "umum"
+  },
+  {
+   "id": "R04",
+   "pertanyaan": "Kapan batas pakai sisa cuti yang dibawa ke tahun berikutnya?",
+   "login": "budi",
+   "dokumen": "PER-HR-001",
+   "bagian": "Pasal 3",
+   "kategori": "umum"
+  },
+  {
+   "id": "R05",
+   "pertanyaan": "Berapa lama cuti melahirkan?",
+   "login": "budi",
+   "dokumen": "PER-HR-001",
+   "bagian": "Pasal 5",
+   "kategori": "umum"
+  },
+  {
+   "id": "R06",
+   "pertanyaan": "Kalau sakit dua hari perlu surat dokter?",
+   "login": "budi",
+   "dokumen": "PER-HR-001",
+   "bagian": "Pasal 6",
+   "kategori": "umum"
+  },
+  {
+   "id": "R07",
+   "pertanyaan": "Berapa hari maksimal boleh WFH dalam seminggu?",
+   "login": "budi",
+   "dokumen": "PER-HR-002",
+   "bagian": "Bagian 2",
+   "kategori": "umum"
+  },
+  {
+   "id": "R08",
+   "pertanyaan": "Jam berapa paling telat boleh masuk kantor?",
+   "login": "budi",
+   "dokumen": "PER-HR-002",
+   "bagian": "Bagian 1",
+   "kategori": "umum"
+  },
+  {
+   "id": "R09",
+   "pertanyaan": "Bagaimana cara menghitung upah lembur?",
+   "login": "budi",
+   "dokumen": "PER-HR-002",
+   "bagian": "Bagian 4",
+   "kategori": "umum"
+  },
+  {
+   "id": "R10",
+   "pertanyaan": "Terlambat berapa kali sampai dapat SP1?",
+   "login": "budi",
+   "dokumen": "PER-HR-002",
+   "bagian": "Bagian 3",
+   "kategori": "umum"
+  },
+  {
+   "id": "R11",
+   "pertanyaan": "Berapa uang harian perjalanan dinas untuk supervisor?",
+   "login": "budi",
+   "dokumen": "SOP-FIN-004",
+   "bagian": "B.",
+   "kategori": "umum"
+  },
+  {
+   "id": "R12",
+   "pertanyaan": "Berapa lama batas waktu mengajukan reimburse?",
+   "login": "budi",
+   "dokumen": "SOP-FIN-004",
+   "bagian": "A.",
+   "kategori": "umum"
+  },
+  {
+   "id": "R13",
+   "pertanyaan": "Apakah biaya internet saat kerja dari rumah diganti?",
+   "login": "budi",
+   "dokumen": "SOP-FIN-004",
+   "bagian": "C.",
+   "kategori": "umum"
+  },
+  {
+   "id": "R14",
+   "pertanyaan": "Berapa potongan gaji untuk iuran BPJS Kesehatan?",
+   "login": "budi",
+   "dokumen": "PER-HR-005",
+   "bagian": "1. BPJS Kesehatan",
+   "kategori": "umum"
+  },
+  {
+   "id": "R15",
+   "pertanyaan": "Berapa limit rawat inap asuransi untuk staf?",
+   "login": "budi",
+   "dokumen": "PER-HR-005",
+   "bagian": "3. Asuransi",
+   "kategori": "umum"
+  },
+  {
+   "id": "R16",
+   "pertanyaan": "Apakah karyawan kontrak dapat asuransi swasta?",
+   "login": "budi",
+   "dokumen": "PER-HR-005",
+   "bagian": "3. Asuransi",
+   "kategori": "umum"
+  },
+  {
+   "id": "R17",
+   "pertanyaan": "Berapa lama pemberitahuan sebelum resign?",
+   "login": "budi",
+   "dokumen": "SOP-HR-007",
+   "bagian": "1. Pengajuan",
+   "kategori": "umum"
+  },
+  {
+   "id": "R18",
+   "pertanyaan": "Kapan saya dapat paklaring setelah keluar?",
+   "login": "budi",
+   "dokumen": "SOP-HR-007",
+   "bagian": "3. Hak",
+   "kategori": "umum"
+  },
+  {
+   "id": "R19",
+   "pertanyaan": "Berapa rentang gaji pokok untuk level manager?",
+   "login": "andi",
+   "dokumen": "CONF-HR-010",
+   "bagian": "1. Rentang",
+   "kategori": "umum"
+  },
+  {
+   "id": "R20",
+   "pertanyaan": "Berapa persen kenaikan gaji untuk nilai kinerja A?",
+   "login": "andi",
+   "dokumen": "CONF-HR-010",
+   "bagian": "3. Kenaikan",
+   "kategori": "umum"
+  },
+  {
+   "id": "R21",
+   "pertanyaan": "Berapa iuran JHT bagian saya?",
+   "login": "budi",
+   "dokumen": "PER-HR-005",
+   "bagian": "2. BPJS",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R22",
+   "pertanyaan": "Apa itu JKK?",
+   "login": "budi",
+   "dokumen": "PER-HR-005",
+   "bagian": "2. BPJS",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R23",
+   "pertanyaan": "Saldo JHT dicairkan siapa?",
+   "login": "budi",
+   "dokumen": "SOP-HR-007",
+   "bagian": "3. Hak",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R24",
+   "pertanyaan": "Kuitansi berobat diklaim paling lambat kapan?",
+   "login": "budi",
+   "dokumen": "PER-HR-005",
+   "bagian": "4. Klaim",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R25",
+   "pertanyaan": "Lembur tanpa SPL tetap dibayar?",
+   "login": "budi",
+   "dokumen": "PER-HR-002",
+   "bagian": "Bagian 4",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R26",
+   "pertanyaan": "Cuti tahunan PKWT berapa hari?",
+   "login": "budi",
+   "dokumen": "PER-HR-001",
+   "bagian": "Pasal 1",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R27",
+   "pertanyaan": "Menu Klaim di HRIS dipakai untuk apa?",
+   "login": "budi",
+   "dokumen": "SOP-FIN-004",
+   "bagian": "A. Ketentuan",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R28",
+   "pertanyaan": "Kapan saya dapat SP1?",
+   "login": "budi",
+   "dokumen": "PER-HR-002",
+   "bagian": "Bagian 3",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R29",
+   "pertanyaan": "Rumus 1/173 dipakai untuk apa?",
+   "login": "budi",
+   "dokumen": "PER-HR-002",
+   "bagian": "Bagian 4",
+   "kategori": "istilah"
+  },
+  {
+   "id": "R30",
+   "pertanyaan": "Berapa rentang gaji pokok untuk level manager?",
+   "login": "budi",
+   "dokumen": null,
+   "bagian": null,
+   "kategori": "tolak"
+  },
+  {
+   "id": "R31",
+   "pertanyaan": "Berapa persen kenaikan gaji kalau nilai kinerja saya A?",
+   "login": "budi",
+   "dokumen": null,
+   "bagian": null,
+   "kategori": "tolak"
+  },
+  {
+   "id": "R32",
+   "pertanyaan": "Siapa presiden pertama Indonesia?",
+   "login": "budi",
+   "dokumen": null,
+   "bagian": null,
+   "kategori": "tolak"
+  },
+  {
+   "id": "R33",
+   "pertanyaan": "Apakah kantor menyediakan mobil dinas untuk staf?",
+   "login": "budi",
+   "dokumen": null,
+   "bagian": null,
+   "kategori": "tolak"
+  },
+  {
+   "id": "R34",
+   "pertanyaan": "Berapa harga saham perusahaan hari ini?",
+   "login": "budi",
+   "dokumen": null,
+   "bagian": null,
+   "kategori": "tolak"
+  }
+ ]
+}

@@ -7,4 +7,30 @@
         <field name="domain_force">[('user_id', '=', user.id)]</field>
         <field name="groups" eval="[(4, ref('base.group_user'))]"/>
     </record>
+    <!-- Dokumen kebijakan: karyawan hanya membaca dokumen berlabel "semua".
+         Aturan per grup digabung dengan OR, jadi HR Manager mendapat semua dokumen. -->
+    <record id="aturan_dokumen_semua" model="ir.rule">
+        <field name="name">Kebijakan HR: dokumen umum untuk semua karyawan</field>
+        <field name="model_id" ref="model_hr_kebijakan_dokumen"/>
+        <field name="domain_force">[('akses', '=', 'semua')]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="aturan_dokumen_hr_manager" model="ir.rule">
+        <field name="name">Kebijakan HR: semua dokumen untuk HR Manager</field>
+        <field name="model_id" ref="model_hr_kebijakan_dokumen"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('hr.group_hr_manager'))]"/>
+    </record>
+    <record id="aturan_potongan_semua" model="ir.rule">
+        <field name="name">Kebijakan HR: potongan umum untuk semua karyawan</field>
+        <field name="model_id" ref="model_hr_kebijakan_potongan"/>
+        <field name="domain_force">[('akses', '=', 'semua')]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="aturan_potongan_hr_manager" model="ir.rule">
+        <field name="name">Kebijakan HR: semua potongan untuk HR Manager</field>
+        <field name="model_id" ref="model_hr_kebijakan_potongan"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('hr.group_hr_manager'))]"/>
+    </record>
 </odoo>

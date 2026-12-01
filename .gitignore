@@ -3,8 +3,9 @@ __pycache__/
 node_modules/
 .env
 
-# Data Docker lokal (database Odoo, filestore)
-data/
+# Data Docker lokal (database Odoo, filestore). Diawali '/' agar hanya folder data di root
+# yang diabaikan, bukan addons/hr_agent/data (dokumen kebijakan modul).
+/data/
 
 # Catatan pribadi & pengaturan lokal (tidak untuk publik)
 PENJELASAN_INTERVIEW.md

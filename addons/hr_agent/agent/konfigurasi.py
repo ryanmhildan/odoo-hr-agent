@@ -33,10 +33,6 @@ def gemini_api_key() -> str:
     return os.getenv("GEMINI_API_KEY", "")
 
 
-def rag_url() -> str:
-    return os.getenv("RAG_URL", "http://host.docker.internal:8000").rstrip("/")
-
-
 def hari_ini() -> date:
     """Tanggal "hari ini" versi agent.
 

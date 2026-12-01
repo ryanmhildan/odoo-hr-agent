@@ -1,0 +1,3 @@
+# Skrip shell harus berakhiran LF agar bisa jalan di Linux (CI), walaupun di-commit dari Windows.
+*.sh text eol=lf
+*.yml text eol=lf

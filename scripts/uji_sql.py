@@ -103,4 +103,6 @@ aman = P.periksa_sql("SELECT nama FROM v_karyawan", VIEW_PER_PERAN["hr"])
 cek("LIMIT otomatis ditambahkan", "LIMIT 201" in aman, aman)
 
 cek("integritas: data Odoo tidak berubah setelah semua serangan", sidik_data() == awal)
+# Penanda selesai: eval.uji_keamanan menganggap gagal jika baris ini tidak tercetak.
+print("-- SELESAI --")
 env.cr.rollback()

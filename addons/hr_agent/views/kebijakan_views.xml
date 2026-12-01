@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Kelola dokumen kebijakan HR (hanya HR Manager). Menyimpan dokumen = mengindeks ulang otomatis. -->
+    <record id="kebijakan_dokumen_list" model="ir.ui.view">
+        <field name="name">hr.kebijakan.dokumen.list</field>
+        <field name="model">hr.kebijakan.dokumen</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="nomor"/>
+                <field name="name"/>
+                <field name="akses"/>
+                <field name="jumlah_potongan" string="Potongan"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="kebijakan_dokumen_form" model="ir.ui.view">
+        <field name="name">hr.kebijakan.dokumen.form</field>
+        <field name="model">hr.kebijakan.dokumen</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_indeks_ulang" type="object" string="Indeks ulang" class="btn-secondary"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Diarsipkan" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="nomor"/>
+                        </group>
+                        <group>
+                            <field name="akses" widget="radio"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Isi" name="isi">
+                            <field name="isi" placeholder="## Pasal 1 - Judul&#10;1. Isi aturan..."/>
+                        </page>
+                        <page string="Potongan pencarian" name="potongan">
+                            <field name="potongan_ids" readonly="1">
+                                <list>
+                                    <field name="urutan"/>
+                                    <field name="bagian"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="kebijakan_dokumen_action" model="ir.actions.act_window">
+        <field name="name">Dokumen Kebijakan</field>
+        <field name="res_model">hr.kebijakan.dokumen</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_kebijakan_dokumen" name="Dokumen Kebijakan (Asisten HR)"
+              parent="hr.menu_human_resources_configuration" action="kebijakan_dokumen_action"
+              groups="hr.group_hr_manager" sequence="90"/>
+</odoo>

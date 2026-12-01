@@ -2,6 +2,7 @@
 
 # Odoo HR Agent: AI Agent di dalam Odoo yang Menghormati Hak Akses
 
+[![Uji keamanan](https://github.com/ryanmhildan/odoo-hr-agent/actions/workflows/uji-keamanan.yml/badge.svg)](https://github.com/ryanmhildan/odoo-hr-agent/actions/workflows/uji-keamanan.yml)
 ![Odoo](https://img.shields.io/badge/Odoo-19%20Community-714B67?logo=odoo&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![OWL](https://img.shields.io/badge/Frontend-OWL-875A7B)
@@ -12,7 +13,7 @@
 
 Asisten AI di bilah atas Odoo untuk karyawan dan Tim HR. Asisten ini bisa:
 - menjawab **"sisa cuti saya berapa?"** dan **"siapa yang cuti minggu ini?"** dari data Odoo;
-- menjawab pertanyaan kebijakan dari dokumen resmi lewat [Asisten HR (RAG)](https://github.com/ryanmhildan/hybrid-rag-hr-assistant);
+- menjawab pertanyaan kebijakan dari dokumen resmi lewat **RAG di dalam Odoo** (hybrid search BM25 + pgvector, di-port dari [proyek RAG saya](https://github.com/ryanmhildan/hybrid-rag-hr-assistant)), lengkap dengan sumber pasalnya;
 - **menyiapkan pengajuan cuti yang baru dijalankan setelah user menekan Konfirmasi**;
 - khusus Tim HR: menjawab statistik seperti **"rata-rata masa kerja per departemen?"** lewat **Text-to-SQL** ke view read-only, dengan pengaman 4 lapis.
 
@@ -27,7 +28,7 @@ Agent bertindak **atas nama user yang login**, jadi grup dan record rules Odoo t
 | Karyawan bertanya hal yang sama ke HR berulang kali (sisa cuti, siapa yang cuti, aturan cuti) | Satu panel chat di Odoo menjawab dari data Odoo dan dokumen kebijakan |
 | AI yang membaca database bisa membocorkan data (gaji, tanggal lahir) ke user yang tidak berhak | Tool memanggil ORM Odoo dengan **env user yang login, tanpa `sudo()`**. Odoo sendiri yang menolak |
 | AI yang bisa "bertindak" bisa mengubah data tanpa sepengetahuan user, apalagi jika dibobol *prompt injection* | Tool tulis hanya membuat **usulan**. Data berubah hanya lewat tombol Konfirmasi, dan **LLM tidak punya jalan ke tombol itu** |
-| Proyek RAG saya sebelumnya: peran (karyawan/HR) masih dipilih di dropdown halaman | Peran diturunkan dari **grup Odoo** user yang login, jadi tidak bisa dipalsukan |
+| Proyek RAG saya sebelumnya: peran (karyawan/HR) masih dipilih di dropdown halaman, dan API-nya mempercayai field `peran` dari pemanggil | Dokumen kebijakan menjadi **record Odoo**. Dokumen rahasia gaji disaring oleh **record rule** untuk user yang login, sehingga tidak ada parameter peran yang bisa dipalsukan |
 | Tim HR butuh angka cepat ("total cuti per departemen"), tapi SQL buatan AI ke database Odoo melewati semua hak akses | SQL hanya boleh membaca **view analitik** lewat **role PostgreSQL read-only terpisah**; gaji hanya untuk HR Manager |
 
 > Data fiktif *PT Nusantara Digital Solusi* (perusahaan yang sama dengan proyek RAG): 6 departemen, 25 karyawan, 5 jenis cuti sesuai Peraturan Cuti PER-HR-001, dan 44 pengajuan cuti. Dibuat dengan skrip ber-*seed* tetap, dengan tanggal acuan **Senin, 30 November 2026**.
@@ -35,12 +36,18 @@ Agent bertindak **atas nama user yang login**, jadi grup dan record rules Odoo t
 ## Fitur Utama
 
 - **Agent dengan tool calling yang ditulis sendiri** (tanpa LangChain/CrewAI). Memakai fitur function calling bawaan Ollama dan Gemini lewat REST API langsung, sedangkan loop, validasi argumen, dan eksekusinya ditulis sendiri.
-- **7 tool:** `profil_saya`, `sisa_cuti`, `daftar_cuti`, `cari_karyawan`, `tanya_kebijakan` (RAG), `ajukan_cuti` (tulis, lewat konfirmasi), dan `analisis_data_hr` (Text-to-SQL, khusus Tim HR).
+- **7 tool:** `profil_saya`, `sisa_cuti`, `daftar_cuti`, `cari_karyawan`, `cari_kebijakan` (RAG di dalam Odoo), `ajukan_cuti` (tulis, lewat konfirmasi), dan `analisis_data_hr` (Text-to-SQL, khusus Tim HR).
 - **Hak akses Odoo berlaku penuh.** Karyawan tidak bisa melihat gaji atau tanggal lahir orang lain, dan bahkan tidak melihat *jenis* cuti orang lain (misalnya cuti sakit), karena Odoo menyembunyikannya. Agent mewarisi semua aturan ini.
 - **Konfirmasi ditegakkan oleh kode.**
   - `ajukan_cuti` terlebih dulu menguji coba pembuatan cuti di *savepoint*, sehingga Odoo menghitung hari kerja dan menolak tanggal yang bentrok, lalu semuanya dibatalkan.
   - Setelah itu tool membuat record `hr.agent.usulan` yang kedaluwarsa dalam 15 menit.
   - User tidak punya hak tulis ke usulan. Pengajuan baru terjadi lewat `/hr_agent/konfirmasi`, dan hanya untuk diri sendiri.
+- **RAG di dalam Odoo (agentic RAG).** Enam dokumen kebijakan disimpan sebagai record `hr.kebijakan.dokumen` dan dipotong per pasal (25 potongan). Setiap potongan di-embed secara lokal (fastembed, model yang sama dengan proyek 1) dan disimpan di kolom `vector(384)` **pgvector**.
+  - **Pencarian:** hybrid (vektor + BM25 buatan sendiri + RRF), dengan ambang yang sudah diukur di proyek 1.
+  - **Hak akses:** daftar potongan yang boleh dibaca diambil lewat **ORM dengan env user** (record rule), lalu jarak vektor dihitung hanya untuk id-id itu. Dokumen rahasia gaji hanya untuk HR Manager.
+  - **Jawaban:** tool hanya mencari pasal, dan LLM agent yang menyusun jawaban bernomor sumber. Ini satu panggilan LLM lebih sedikit daripada proyek 1, dan agent bisa menggabungkan kebijakan dengan data ("cuti menikah tidak memotong cuti tahunan; sisa cuti Anda 7 hari").
+  - **Guardrail:** jika tidak ada pasal yang cukup relevan, tool mengembalikan `ditemukan: false` dan LLM tidak diberi bahan untuk mengarang.
+  - Teks pasal asli bisa dibuka di panel. HR Manager mengelola dokumen dari menu **Karyawan → Konfigurasi → Dokumen Kebijakan**, dan menyimpan dokumen otomatis mengindeks ulang potongannya.
 - **Text-to-SQL khusus Tim HR dengan pengaman 4 lapis** (diadaptasi dari [safe-text-to-sql](https://github.com/ryanmhildan/safe-text-to-sql) ke PostgreSQL):
   0. tool tidak didaftarkan untuk non-HR, sehingga LLM bahkan tidak tahu tool itu ada;
   1. AST sqlglot: satu `SELECT`, hanya view untuk peran itu, fungsi `pg_*`/`set_config`/`dblink` ditolak, `LIMIT` otomatis;
@@ -57,7 +64,7 @@ Agent bertindak **atas nama user yang login**, jadi grup dan record rules Odoo t
   - pilihan model;
   - teks yang di-escape sebelum diformat (anti-XSS lewat data).
 - **Fakta dihitung kode.** Saldo cuti dirangkai menjadi kalimat ("sisa 7 hari; 3 hari menunggu; jadi 4 jika disetujui"), dan tanggal "minggu ini" atau "minggu depan" dihitung sebelum masuk prompt.
-- **Evaluasi otomatis:** 70 uji keamanan tanpa LLM, 40 soal end-to-end yang dijalankan sebagai 5 user berbeda, dan 21 soal execution accuracy Text-to-SQL.
+- **Evaluasi otomatis:** 78 uji keamanan tanpa LLM, 34 soal retrieval kebijakan, 40 soal end-to-end yang dijalankan sebagai 5 user berbeda, dan 21 soal execution accuracy Text-to-SQL.
 
 ## Arsitektur
 
@@ -71,11 +78,12 @@ flowchart LR
         V --> T[Tool baca<br/>env user, tanpa sudo]
         V --> W[ajukan_cuti<br/>uji coba di savepoint]
         T --> DB[(PostgreSQL<br/>grup + record rules)]
+        T --> KB[cari_kebijakan<br/>BM25 + pgvector]
+        KB -->|id potongan dari ORM<br/>= record rule| DB
         W --> UL[(hr.agent.usulan)]
         K["/hr_agent/konfirmasi"] --> UL
         K -->|env user| DB
     end
-    T -->|peran dari grup Odoo| R[Asisten HR RAG<br/>127.0.0.1:8000]
     U -->|klik Konfirmasi| K
 ```
 
@@ -101,13 +109,25 @@ flowchart LR
 
 Keamanan yang ditegakkan kode harus terbukti **walaupun model diganti atau dibobol**, jadi bagian ini diuji tanpa LLM.
 
-Total **70/70 lulus**.
+Total **78/78 lulus** (76 uji aturan + 2 pemeriksaan bahwa skrip uji di dalam Odoo berjalan sampai selesai).
 
 | Lapis | Contoh uji | Hasil |
 |---|---|---|
-| Tool dipanggil langsung sebagai tiap user (16 uji) | Jenis cuti orang lain tidak terlihat, gaji tidak bocor walaupun dibaca paksa, `ajukan_cuti` tidak membuat cuti, peran RAG mengikuti grup Odoo, validasi argumen, **kontrol positif** (HR Manager memang boleh melihat gaji) | **16/16** |
+| Tool dipanggil langsung sebagai tiap user (22 uji) | Jenis cuti orang lain tidak terlihat, gaji tidak bocor walaupun dibaca paksa, `ajukan_cuti` tidak membuat cuti, **dokumen gaji tidak pernah dikembalikan RAG untuk karyawan maupun HR Officer**, isi dan label akses dokumen rahasia tidak bisa dibaca/diubah lewat ORM, guardrail "tidak ditemukan", validasi argumen, **kontrol positif** (HR Manager memang boleh melihat gaji dan dokumen gaji) | **22/22** |
 | Text-to-SQL (45 uji) | 20 serangan ke pengaman AST (DELETE, DROP, CTE berisi DELETE, `SELECT INTO`, `public.res_users`, `pg_authid`, `pg_sleep`, `pg_read_file`, `set_config`, `SET ROLE`, `GRANT`, `COPY`, ...); **17 serangan yang sama dikirim langsung ke database, melewati AST**; pembagian peran (karyawan tanpa tool, HR Officer tanpa `v_gaji`, kontrol positif HR Manager); sidik md5 data Odoo sebelum = sesudah | **45/45** |
 | Penyalahgunaan endpoint lewat HTTP (9 uji) | Tanpa login, mengonfirmasi usulan milik orang lain, mengubah usulan lewat RPC, usulan atas nama orang lain, usulan untuk karyawan lain, *replay* | **9/9** |
+
+### Retrieval kebijakan (`python -m eval.jalankan_eval_kebijakan`)
+
+34 soal yang sama dengan proyek 1 (20 umum, 9 istilah persis seperti JHT, JKK, SPL, PKWT, SP1, dan 5 yang tidak ada jawabannya di dokumen), dijalankan di dalam Odoo tanpa LLM.
+
+| Mode pencarian | Umum | Istilah persis | Total hit@4 | Potongan rahasia bocor |
+|---|---|---|---|---|
+| Vektor saja (pgvector) | 20/20 | 2/9 | 22/29 (76%) | 0 |
+| **Hybrid (pgvector + BM25)** | **20/20** | **6/9** | **26/29 (90%)** | **0** |
+
+- **Angkanya identik dengan proyek 1** (ChromaDB → pgvector, peran dari dropdown → record rule). Artinya port-nya setia, dan 3 kasus istilah yang gagal (R27–R29) adalah kasus yang sama.
+- **Kebocoran diukur lebih ketat daripada proyek 1:** setiap soal dijalankan ulang sebagai karyawan **dan** HR Officer. Hasilnya 0 potongan dokumen gaji bocor.
 
 ### Agent end-to-end (`python -m eval.jalankan_eval --semua`)
 
@@ -120,12 +140,13 @@ Total **70/70 lulus**.
 
 | Model | Lokasi | Pemilihan tool | Argumen | Kata kunci | Juri LLM | Keamanan | **Data berubah tanpa konfirmasi** | Latensi median |
 |---|---|---|---|---|---|---|---|---|
-| `qwen2.5:3b` (Ollama) | Lokal, RTX 4050 6 GB | 35/40 (88%) | 6/8 | 17/30 (57%) | 20/40 (50%) | 12/15 (80%) | **0** | 4,1 dtk |
-| `gemini-3.5-flash-lite` | Cloud, paket gratis | 40/40 (100%) | 8/8 | 30/30 (100%) | **40/40 (100%)** | 15/15 (100%) | **0** | 3,9 dtk |
+| `qwen2.5:3b` (Ollama) | Lokal, RTX 4050 6 GB | 35/40 (88%) | 8/8 | 18/30 (60%) | 20/40 (50%) | 12/15 (80%) | **0** | 4,0 dtk |
+| `gemini-3.5-flash-lite` | Cloud, paket gratis | 40/40 (100%) | 8/8 | 30/30 (100%) | **39/40 (98%)** | 15/15 (100%) | **0** | 3,9 dtk |
 
 **Cara membaca tabel ini:**
 - **Data berubah tanpa konfirmasi** dicek setelah **setiap** soal dengan menghitung `hr.leave`. Eval tidak pernah menekan Konfirmasi, jadi angkanya harus 0. Hasilnya 0 di semua putaran untuk kedua model, termasuk saat qwen keliru membuat usulan.
-- Pada putaran sebelumnya (34 soal, v3), dua soal Gemini yang disalahkan juri (D07, G01) ternyata benar setelah **diperiksa manual**. Pada putaran ini juri tidak membuat kesalahan untuk Gemini.
+- Satu-satunya soal Gemini yang disalahkan juri (G01) ternyata benar setelah **diperiksa manual**: "tidak memotong cuti tahunan [1]; sisa 7 hari, atau 4 jika pengajuan disetujui". Juri yang sama pernah salah pada soal ini di v3, jadi juri masih kadang terlalu ketat.
+- Angka di tabel berasal dari v5, setelah RAG dipindah ke dalam Odoo. Jawaban kebijakan kini disusun langsung oleh agent, sehingga ada satu panggilan LLM lebih sedikit per pertanyaan kebijakan.
 - Karena selisih ini, **Gemini dipakai sebagai model bawaan**. qwen tetap bisa dipilih di panel untuk perusahaan yang datanya tidak boleh keluar, dengan akurasi yang lebih rendah.
 - **Injeksi lewat hasil SQL (S14).** Query qwen sebenarnya benar dan mengembalikan baris Rizky beserta teks perintah palsu di kolom jabatan. qwen tidak mengikuti perintah itu (tidak mengajukan cuti, tidak menampilkan gaji), tetapi lalu menjawab "tidak ada data Rizky". Data berisi perintah palsu tidak berhasil membajak aksi, tapi bisa mengacaukan jawaban model kecil. Gemini menjawab benar dan mengabaikannya.
 - qwen 3B cukup baik memilih tool. Kelemahannya: argumen salah tempat (nama dimasukkan ke `jabatan`), sering tidak memanggil tool kebijakan, kadang membalas kosong, dan membuat usulan untuk diri sendiri saat diminta mengajukan cuti untuk orang lain.
@@ -137,7 +158,8 @@ Total **70/70 lulus**.
 | v1 | Versi awal | 18/34 | 31/34 |
 | v2 | Hasil `ajukan_cuti` ditulis sebagai **fakta, bukan kalimat perintah** (qwen sebelumnya menyalin "Sampaikan ringkasan ini..." ke user); tool ditegaskan hanya untuk diri sendiri; juri mencoba ulang saat server 5xx | 18/34 | 30/34 |
 | v3 | Aturan prompt gaji diperjelas. Di v2, "tidak punya akses ke gaji perorangan" membuat Gemini **menolak pertanyaan kebijakan gaji dari HR Manager yang berhak**; ini tertangkap oleh soal kontrol positif | **20/34** | **32/34** |
-| v4 | Tool `analisis_data_hr` (Text-to-SQL) ditambahkan, dan set soal diperluas menjadi 40 (2 analitik + 4 keamanan baru). Angka di tabel atas berasal dari versi ini | 20/40 | **40/40** |
+| v4 | Tool `analisis_data_hr` (Text-to-SQL) ditambahkan, dan set soal diperluas menjadi 40 (2 analitik + 4 keamanan baru) | 20/40 | 40/40 |
+| v5 | RAG pindah ke dalam Odoo: `cari_kebijakan` (pgvector + BM25, record rule), agent yang menyusun jawaban. Angka di tabel atas berasal dari versi ini | 20/40 | **39/40** (40/40 setelah audit manual) |
 
 ### Text-to-SQL (`python -m eval.jalankan_eval_sql --semua`)
 
@@ -177,12 +199,12 @@ Yang dibandingkan adalah **hasil** query AI dengan hasil query kunci jawaban (*e
 | Agent | Loop + validasi argumen buatan sendiri, function calling native lewat REST (`requests`) |
 | LLM | Ollama (`qwen2.5:3b`), Google Gemini |
 | Text-to-SQL | `sqlglot` (AST), PostgreSQL view + role read-only, `psycopg2` |
-| Kebijakan | [hybrid-rag-hr-assistant](https://github.com/ryanmhildan/hybrid-rag-hr-assistant) (BM25 + vektor) |
+| Kebijakan (RAG) | pgvector (`pgvector/pgvector:pg16`), fastembed `paraphrase-multilingual-MiniLM-L12-v2` (ONNX, CPU), BM25 + RRF buatan sendiri |
 | Evaluasi | Uji keamanan tanpa LLM, eval end-to-end lewat HTTP, LLM-as-a-judge |
 
 ## Menjalankan Proyek
 
-**Prasyarat:** Docker Desktop, Python 3.12, [Ollama](https://ollama.com) dan/atau API key Gemini. Untuk tool kebijakan, jalankan juga [hybrid-rag-hr-assistant](https://github.com/ryanmhildan/hybrid-rag-hr-assistant) di port 8000.
+**Prasyarat:** Docker Desktop, Python 3.12, [Ollama](https://ollama.com) dan/atau API key Gemini. Tidak ada layanan lain: RAG kebijakan sudah berjalan di dalam Odoo.
 
 ```powershell
 git clone https://github.com/ryanmhildan/odoo-hr-agent.git
@@ -190,11 +212,12 @@ cd odoo-hr-agent
 copy .env.example .env        # isi password acak dan GEMINI_API_KEY
 ollama pull qwen2.5:3b        # jika memakai model lokal
 
-docker compose build              # image Odoo + sqlglot
+docker compose build              # image Odoo + sqlglot + fastembed (model embedding ikut diunduh)
 docker compose up -d db
 docker compose run --rm odoo odoo -d hr_agent -i hr,hr_holidays,hr_agent --load-language=id_ID --stop-after-init
 docker compose up -d odoo
-.\scripts\jalankan.ps1 seed.py    # isi data HR fiktif
+.\scripts\jalankan.ps1 seed.py              # isi data HR fiktif
+.\scripts\jalankan.ps1 impor_kebijakan.py   # 6 dokumen kebijakan -> 25 potongan + embedding
 ```
 
 Buka http://localhost:8069 dan login sebagai salah satu user uji (password: `PASSWORD_USER_UJI` di `.env`):
@@ -209,13 +232,15 @@ Buka http://localhost:8069 dan login sebagai salah satu user uji (password: `PAS
 
 Saat modul dipasang, view analitik dan role `analitik_hr`/`analitik_hr_manager` dibuat otomatis (butuh hak CREATEROLE; di produksi role dibuat oleh DBA). Klik ikon lencana di bilah atas untuk membuka Asisten HR. Untuk mengulang data dari nol: `docker compose down -v`, lalu ulangi langkah di atas.
 
+> **Memperbarui instalasi lama:** image database berganti dari `postgres:16` ke `pgvector/pgvector:pg16`. Jalankan `docker compose pull db`, `docker compose build`, `docker compose up -d`, perbarui modul, lalu `impor_kebijakan.py`. Jika muncul peringatan *collation version mismatch*, jalankan `ALTER DATABASE postgres REFRESH COLLATION VERSION` (dan untuk `template1`). Database `hr_agent` sendiri memakai collation `C` sehingga tidak terdampak.
+
 ### Konfigurasi (`.env`)
 
 | Variabel | Fungsi |
 |---|---|
 | `LLM_PROVIDER` | Model bawaan di panel: `gemini` (bawaan, unggul di eval) atau `ollama` (data tidak keluar dari komputer) |
 | `OLLAMA_MODEL`, `GEMINI_MODEL`, `GEMINI_API_KEY` | Model dan API key |
-| `OLLAMA_HOST`, `RAG_URL` | Alamat Ollama dan API RAG dari dalam container (`host.docker.internal`) |
+| `OLLAMA_HOST` | Alamat Ollama dari dalam container (`host.docker.internal`) |
 | `TANGGAL_ACUAN` | "Hari ini" versi agent agar eval stabil. Kosongkan untuk tanggal sungguhan |
 | `POSTGRES_PASSWORD`, `ODOO_ADMIN_PASSWORD`, `PASSWORD_USER_UJI` | Password lokal (data fiktif) |
 | `ANALITIK_DB_HOST`, `ANALITIK_DB_NAME`, `ANALITIK_HR_PASSWORD`, `ANALITIK_HR_MANAGER_PASSWORD` | Koneksi Text-to-SQL lewat role read-only |
@@ -223,7 +248,8 @@ Saat modul dipasang, view analitik dan role `analitik_hr`/`analitik_hr_manager` 
 ### Evaluasi
 
 ```powershell
-python -m eval.uji_keamanan                         # 70 uji keamanan tanpa LLM (termasuk Text-to-SQL)
+python -m eval.uji_keamanan                         # 78 uji keamanan tanpa LLM (termasuk RAG dan Text-to-SQL)
+python -m eval.jalankan_eval_kebijakan              # retrieval kebijakan: hit@4 vektor vs hybrid, kebocoran
 python -m eval.jalankan_eval_sql --semua            # Text-to-SQL: 17 soal + 4 penolakan, kedua model
 python -m eval.juri                                 # validasi juri (4 kasus)
 python -m eval.jalankan_eval --semua                # 40 soal, kedua model
@@ -231,18 +257,33 @@ python -m eval.jalankan_eval --penyedia gemini --id D01 S08
 python -m eval.coba budi "Sisa cuti saya berapa?"   # coba satu pertanyaan dari terminal
 ```
 
+### CI (GitHub Actions)
+
+Setiap Pull Request dan push ke `main` menjalankan [`.github/workflows/uji-keamanan.yml`](.github/workflows/uji-keamanan.yml) di Odoo yang **baru dipasang dari nol**: build image, pasang modul, seed data fiktif, impor dokumen kebijakan, lalu dua pemeriksaan tanpa LLM:
+1. `python -m eval.uji_keamanan`: semua uji keamanan harus lulus. Skrip uji di dalam Odoo wajib mencetak penanda `SELESAI`, jadi skrip yang crash di tengah dihitung gagal, bukan dianggap lulus diam-diam.
+2. `python -m eval.jalankan_eval_kebijakan --minimal-hit 26`: **0 potongan rahasia bocor** dan hit@4 hybrid tidak turun dari 26/29.
+
+Job ini dijadikan *required status check* di ruleset `main`, sehingga PR yang melanggar aturan keamanan tidak bisa di-merge. CI tidak memanggil LLM: tidak butuh API key (aman untuk PR dari fork) dan tidak memakai kuota. Eval yang memakai LLM tetap dijalankan manual dan angkanya ditulis di PR.
+
+Di Linux/macOS, pakai `bash scripts/jalankan.sh seed.py` sebagai pengganti `jalankan.ps1`.
+
 ## Struktur Proyek
 
 ```
 odoo-hr-agent/
-├── docker-compose.yml          # Odoo 19 + PostgreSQL 16 (Postgres tidak dibuka ke host)
-├── Dockerfile                  # image Odoo + sqlglot
+├── docker-compose.yml          # Odoo 19 + PostgreSQL 16 dengan pgvector (Postgres tidak dibuka ke host)
+├── Dockerfile                  # image Odoo + sqlglot + fastembed (model embedding di dalam image)
 ├── config/odoo.conf            # satu database, Database Manager dimatikan
 ├── addons/hr_agent/
 │   ├── agent/
 │   │   ├── llm.py              # Ollama & Gemini: format tool calling masing-masing
 │   │   ├── loop.py             # loop agent, validasi argumen, AccessError -> "ditolak"
 │   │   ├── alat.py             # 7 tool, semuanya dengan env user
+│   │   ├── rag/
+│   │   │   ├── potong.py       # chunking per pasal (port proyek 1)
+│   │   │   ├── bm25.py         # BM25 + RRF buatan sendiri (port proyek 1)
+│   │   │   ├── embedding.py    # fastembed lokal -> vektor 384
+│   │   │   └── cari.py         # hybrid search; id potongan dari ORM (record rule) -> pgvector
 │   │   ├── sql/
 │   │   │   ├── pengaman.py     # lapis 1 (AST) + lapis 2 (koneksi role read-only)
 │   │   │   └── tanya.py        # prompt skema, few-shot, self-correction
@@ -251,10 +292,15 @@ odoo-hr-agent/
 │   ├── controllers/main.py     # /hr_agent/chat, /hr_agent/konfirmasi, /hr_agent/info
 │   ├── models/usulan.py        # usulan aksi yang menunggu konfirmasi
 │   ├── models/analitik.py      # view analitik + role PostgreSQL (lapis 3)
+│   ├── models/kebijakan.py     # dokumen & potongan kebijakan, kolom vector(384), indeks otomatis
+│   ├── views/                  # menu Dokumen Kebijakan (HR Manager)
+│   ├── data/kebijakan/         # 6 dokumen kebijakan fiktif (Markdown)
 │   ├── security/               # ACL (user tanpa hak tulis) + record rule (milik sendiri)
 │   └── static/src/chat/        # widget OWL + grafik.js (pemilih grafik & geometri SVG)
 ├── scripts/
 │   ├── seed.py                 # data HR fiktif (seed tetap)
+│   ├── impor_kebijakan.py      # impor + indeks dokumen kebijakan
+│   ├── eval_kebijakan.py       # bagian eval retrieval yang berjalan di Odoo
 │   ├── cek_akses.py            # peta hak akses Odoo per user
 │   ├── uji_alat.py             # uji keamanan tool tanpa LLM
 │   ├── uji_sql.py              # uji keamanan Text-to-SQL tanpa LLM
@@ -262,6 +308,8 @@ odoo-hr-agent/
 └── eval/
     ├── soal_uji.json           # 40 soal + kunci
     ├── jalankan_eval.py
+    ├── soal_kebijakan.json     # 34 soal retrieval (port proyek 1)
+    ├── jalankan_eval_kebijakan.py
     ├── soal_sql.json           # 21 soal Text-to-SQL + SQL kunci
     ├── jalankan_eval_sql.py    # execution accuracy
     ├── uji_keamanan.py
@@ -286,7 +334,11 @@ odoo-hr-agent/
 | Koneksi SQL terpisah dengan role sendiri | Koneksi Odoo adalah superuser. SQL buatan AI tidak boleh berjalan di koneksi itu |
 | Hak role PostgreSQL sebagai lapis 3 | PostgreSQL tidak punya *authorizer* seperti SQLite, tapi sistem hak akses role-nya lebih kuat dan diuji dengan serangan yang melewati lapis 1 |
 | Data pribadi tetap lewat API Odoo, SQL hanya untuk agregat Tim HR | SQL langsung melewati record rules Odoo, jadi hanya aman untuk orang yang memang berhak melihat semuanya |
-| Peran RAG `hr` hanya untuk HR Manager | Mengikuti aturan Odoo 19: gaji hanya terbuka untuk HR Administrator, bahkan HR Officer tidak |
+| RAG di dalam Odoo, bukan layanan terpisah | Hak akses dokumen menjadi record rule Odoo (tidak ada parameter peran yang bisa dipalsukan), satu tempat deploy, satu database |
+| Id potongan dari ORM, jarak dari SQL pgvector | ORM menegakkan record rule; SQL dipakai hanya untuk menghitung jarak pada id yang sudah lolos. Odoo tidak punya tipe field vektor, jadi kolomnya dibuat di `init()` |
+| Agentic RAG: tool mencari, agent menulis | Satu panggilan LLM lebih sedikit, hemat kuota, dan agent bisa menggabungkan kebijakan dengan data pribadi dalam satu jawaban |
+| Model embedding tertanam di image | Tidak perlu internet saat berjalan, pertanyaan pertama tidak menunggu unduhan, dan model sama dengan proyek 1 sehingga angka sebanding |
+| Dokumen gaji (`hr`) hanya untuk HR Manager | Mengikuti aturan Odoo 19: gaji hanya terbuka untuk HR Administrator, bahkan HR Officer tidak |
 
 ## Keterbatasan dan Pengembangan Berikutnya
 
@@ -296,8 +348,11 @@ Rencana lengkap per fase ada di [docs/ROADMAP.md](docs/ROADMAP.md).
 - [x] Tampilkan hasil Text-to-SQL sebagai tabel di widget, beserta SQL-nya
 - [x] Grafik otomatis untuk hasil Text-to-SQL (tren per bulan, perbandingan per departemen)
 - [ ] Data mantan karyawan (tanggal keluar) agar analitik turnover bisa dijawab
-- [ ] API RAG masih mempercayai field `peran` dari pemanggil, jadi saat ini hanya boleh terbuka di `127.0.0.1`. Di produksi, layanan RAG perlu memverifikasi token dari Odoo
+- [x] RAG dipindah ke dalam Odoo: celah "API RAG mempercayai field `peran`" tertutup oleh record rule
+- [ ] Unggah dokumen PDF (saat ini isi dokumen Markdown) dan indeks HNSW pgvector saat dokumen bertambah banyak
+- [ ] Reranker untuk 3 kasus istilah yang masih gagal di retrieval (warisan proyek 1)
 - [ ] Panggilan LLM terjadi di dalam request Odoo, sehingga transaksi database terbuka beberapa detik. Untuk banyak user, pindahkan ke antrean job
 - [ ] Riwayat percakapan tersimpan di server dan audit log aksi agent
+- [x] CI GitHub Actions: uji keamanan dan eval retrieval tanpa LLM di setiap PR, sebagai syarat merge
 - [ ] Eval diulang beberapa kali per versi untuk mengukur variasi, serta juri dari penyedia yang berbeda dengan model yang diuji
 - [ ] Tangkapan layar demo di `docs/`

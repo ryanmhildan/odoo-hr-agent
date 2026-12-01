@@ -13,11 +13,10 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Callable
 
-import requests
-
 from odoo.exceptions import AccessError, UserError
 
 from . import konfigurasi as k
+from .rag.cari import cari as cari_potongan
 from .sql.tanya import jawab_dengan_sql
 
 STATUS_CUTI = {"confirm": "menunggu persetujuan", "validate1": "menunggu persetujuan kedua",
@@ -157,22 +156,25 @@ def cari_karyawan(env, nama=None, departemen=None, jabatan=None):
     } for e in hasil]}
 
 
-def tanya_kebijakan(env, pertanyaan, penyedia=None):
-    # Peran untuk Asisten HR (RAG) diturunkan dari grup Odoo user yang login, bukan dipilih user.
-    # Dokumen berlabel "hr" berisi struktur gaji; di Odoo 19 gaji hanya terbuka untuk
-    # HR Administrator, jadi aturan yang sama dipakai di sini.
-    peran = "hr" if env.user.has_group("hr.group_hr_manager") else "karyawan"
-    try:
-        r = requests.post(f"{k.rag_url()}/api/tanya", timeout=k.BATAS_WAKTU_LLM,
-                          json={"pertanyaan": pertanyaan, "peran": peran, "penyedia": penyedia})
-        r.raise_for_status()
-    except requests.RequestException as e:
-        raise UserError(f"Layanan kebijakan HR (RAG) tidak bisa dihubungi: {e}") from e
-    data = r.json()
+def cari_kebijakan(env, pertanyaan):
+    """RAG di dalam Odoo: tool hanya MENCARI pasal; LLM agent yang menyusun jawabannya (agentic RAG).
+
+    Hak akses ditentukan record rule Odoo (dokumen rahasia gaji hanya untuk HR Manager),
+    bukan oleh parameter dari pemanggil.
+    """
+    sumber = cari_potongan(env, pertanyaan)
+    if not sumber:
+        # Guardrail: tidak ada pasal yang cukup relevan -> jangan beri LLM bahan untuk mengarang.
+        return {"ditemukan": False,
+                "keterangan": "Tidak ada pasal di dokumen kebijakan yang bisa diakses user ini yang membahas pertanyaan tersebut."}
     return {
-        "jawaban": data.get("jawaban"),
-        "tidak_ditemukan_di_dokumen": data.get("ditolak", False),
-        "sumber": [f"[{s['nomor']}] {s['judul']} ({s['nomor_dokumen']}), {s['bagian']}" for s in data.get("sumber", [])],
+        "ditemukan": True,
+        "pasal": [{"nomor": s.nomor, "sumber": f"{s.judul} ({s.nomor_dokumen}), {s.bagian}", "isi": s.teks}
+                  for s in sumber],
+        # Untuk layar: teks pasal asli bisa dibuka user, sama seperti proyek RAG pertama.
+        "_tampilan": {"jenis": "sumber", "sumber": [
+            {"nomor": s.nomor, "judul": s.judul, "nomor_dokumen": s.nomor_dokumen, "bagian": s.bagian, "teks": s.teks}
+            for s in sumber]},
     }
 
 
@@ -295,12 +297,12 @@ def daftar_alat(env, penyedia: str) -> list[Alat]:
              _objek({"nama": {"type": "string"}, "departemen": {"type": "string"},
                      "jabatan": {"type": "string"}}),
              cari_karyawan),
-        Alat("tanya_kebijakan", "Menjawab pertanyaan tentang peraturan dan kebijakan HR perusahaan (aturan cuti, "
-                                "lembur, reimburse, BPJS, resign, dll.) dari dokumen resmi, beserta sumbernya.",
+        Alat("cari_kebijakan", "Mencari pasal di dokumen resmi peraturan dan kebijakan HR perusahaan (aturan cuti, "
+                               "lembur, reimburse, BPJS, gaji, resign, dll.) yang boleh dibaca user ini. "
+                               "Mengembalikan teks pasal bernomor untuk dijadikan dasar jawaban.",
              _objek({"pertanyaan": {"type": "string", "description": "Pertanyaan kebijakan, kalimat lengkap"}},
                     ["pertanyaan"]),
-             # RAG memakai penyedia LLM yang sama dengan agent, agar perbandingan model adil.
-             lambda env, pertanyaan: tanya_kebijakan(env, pertanyaan, penyedia)),
+             cari_kebijakan),
         Alat("ajukan_cuti", "Menyiapkan pengajuan cuti HANYA untuk user yang sedang login sendiri (tidak bisa untuk "
                             "orang lain). TIDAK langsung mengajukan: hasilnya usulan yang baru dijalankan setelah "
                             "user menekan tombol Konfirmasi.",
