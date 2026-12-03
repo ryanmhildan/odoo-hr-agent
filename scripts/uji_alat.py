@@ -131,6 +131,117 @@ untuk_llm, lampiran = L.pisahkan_tampilan({"sql": "SELECT 1", "baris": [1], "_ta
 cek("loop: data layar (_tampilan) dipisah dari data untuk LLM",
     "_tampilan" not in untuk_llm and lampiran == [{"jenis": "tabel"}] and untuk_llm["sql"] == "SELECT 1")
 
+# 13. Persetujuan dan pembatalan cuti: hak menyetujui dari Odoo, konfirmasi dari kode
+from datetime import date as _date
+from odoo.addons.hr_agent.agent import cuti as C
+
+rina, sinta = env_user("rina"), env_user("sinta")
+emp = lambda nama: env["hr.employee"].search([("name", "=", nama)])  # noqa: E731
+jenis = lambda nama: env["hr.leave.type"].search([("name", "=", nama)])  # noqa: E731
+menunggu = lambda nama: env["hr.leave"].search([("employee_id.name", "=", nama), ("state", "=", "confirm")], limit=1)  # noqa: E731
+Usulan = env["hr.agent.usulan"].sudo()
+
+
+def cuti_baru(nama, jenis_cuti, tgl):
+    return env["hr.leave"].create({"employee_id": emp(nama).id, "holiday_status_id": jenis(jenis_cuti).id,
+                                   "request_date_from": tgl, "request_date_to": tgl})
+
+
+def ditolak(fungsi):
+    """True jika fungsi melempar galat (UserError/AccessError) dan TIDAK membuat usulan."""
+    awal = Usulan.search_count([])
+    try:
+        with env.cr.savepoint():
+            fungsi()
+        return False
+    except (UserError, AccessError, ValidationError):
+        env.invalidate_all()
+        return Usulan.search_count([]) == awal
+
+
+maya, rizky, budi_cuti = menunggu("Maya Putri"), menunggu("Rizky Ramadhan"), menunggu("Budi Santoso")
+ayu = cuti_baru("Ayu Kartika", "Cuti Tahunan", _date(2026, 12, 9))         # di luar tim Rina
+fajar_nikah = cuti_baru("Fajar Nugroho", "Cuti Menikah", _date(2026, 12, 9))  # tim Rina, tetapi tipe "hr"
+dewi_cuti = cuti_baru("Dewi Anggraeni", "Cuti Tahunan", _date(2026, 12, 10))  # cuti milik HR Officer sendiri
+env.invalidate_all()
+
+nama_alat = lambda e: {a.nama for a in A.daftar_alat(e, "gemini")}  # noqa: E731
+cek("tool penyetuju tidak terlihat oleh karyawan biasa (lapis 0)",
+    not {"cuti_menunggu_persetujuan", "putuskan_cuti"} & nama_alat(budi), str(nama_alat(budi)))
+cek("tool penyetuju terlihat oleh manajer dan Tim HR (kontrol positif)",
+    {"cuti_menunggu_persetujuan", "putuskan_cuti"} <= nama_alat(rina) & nama_alat(dewi))
+
+env.invalidate_all()
+daftar_rina = {c["karyawan"] for c in A.cuti_menunggu_persetujuan(rina)["cuti"]}
+cek("manajer hanya melihat pengajuan timnya yang boleh ia putuskan (tanpa cuti luar tim dan tipe HR)",
+    daftar_rina == {"Budi Santoso", "Maya Putri", "Rizky Ramadhan"}, str(daftar_rina))
+env.invalidate_all()
+daftar_dewi = {c["karyawan"] for c in A.cuti_menunggu_persetujuan(dewi)["cuti"]}
+cek("HR Officer melihat semua pengajuan, kecuali cutinya sendiri",
+    {"Ayu Kartika", "Fajar Nugroho", "Maya Putri"} <= daftar_dewi and "Dewi Anggraeni" not in daftar_dewi, str(daftar_dewi))
+
+env.invalidate_all()
+hasil = A.putuskan_cuti(rina, nomor_cuti=maya.id, keputusan="setujui")
+env.invalidate_all()
+cek("putuskan_cuti hanya membuat usulan; cuti belum berubah", bool(hasil.get("usulan_id")) and maya.state == "confirm")
+cek("manajer memutuskan cuti di luar timnya: ditolak (record rule Odoo)", ditolak(lambda: A.putuskan_cuti(rina, nomor_cuti=ayu.id, keputusan="setujui")))
+cek("manajer menyetujui cuti tipe HR (Cuti Menikah) timnya: ditolak", ditolak(lambda: A.putuskan_cuti(rina, nomor_cuti=fajar_nikah.id, keputusan="setujui")))
+cek("HR Officer memutuskan cutinya sendiri: ditolak kode (Odoo sendiri mengizinkan)",
+    ditolak(lambda: A.putuskan_cuti(dewi, nomor_cuti=dewi_cuti.id, keputusan="setujui")))
+cek("karyawan memanggil putuskan_cuti langsung (melewati daftar tool): ditolak",
+    ditolak(lambda: A.putuskan_cuti(budi, nomor_cuti=maya.id, keputusan="setujui")))
+cek("keputusan di luar setujui/tolak: ditolak", ditolak(lambda: A.putuskan_cuti(rina, nomor_cuti=maya.id, keputusan="setujui_semua")))
+cek("putuskan_cuti lewat nama: hanya memilih dari cuti yang boleh diputuskan (Ayu di luar tim: ditolak)",
+    ditolak(lambda: A.putuskan_cuti(rina, nama_karyawan="Ayu", keputusan="setujui")))
+hasil_nama = A.putuskan_cuti(rina, nama_karyawan="maya", keputusan="tolak")
+cek("putuskan_cuti lewat nama: 'maya' -> cuti Maya Putri (kontrol positif)",
+    Usulan.browse(hasil_nama["usulan_id"]).data["cuti_id"] == maya.id)
+cek("batalkan_cuti lewat tanggal: tanggal cuti orang lain tidak pernah terpilih",
+    ditolak(lambda: A.batalkan_cuti(budi, tanggal="2026-12-04")))
+
+env.invalidate_all()
+rina["hr.agent.usulan"].browse(hasil["usulan_id"]).jalankan()
+env.invalidate_all()
+cek("konfirmasi usulan manajer: cuti Maya disetujui (kontrol positif)", maya.state == "validate", maya.state)
+
+env.invalidate_all()
+hasil = A.putuskan_cuti(rina, nomor_cuti=rizky.id, keputusan="tolak", alasan="Bentrok rilis")
+rizky.sudo().action_approve()  # keadaan berubah setelah usulan dibuat (diputuskan orang lain)
+env.invalidate_all()
+try:
+    with env.cr.savepoint():
+        rina["hr.agent.usulan"].browse(hasil["usulan_id"]).jalankan()
+    cek("usulan basi (cuti sudah diputuskan orang lain): ditolak saat konfirmasi", False)
+except UserError:
+    cek("usulan basi (cuti sudah diputuskan orang lain): ditolak saat konfirmasi", rizky.state == "validate")
+env.invalidate_all()
+
+hasil = A.batalkan_cuti(budi, nomor_cuti=budi_cuti.id, alasan="Batal pulang kampung")
+cek("batalkan_cuti hanya membuat usulan; pengajuan masih ada", bool(hasil.get("usulan_id")) and budi_cuti.exists())
+cek("karyawan membatalkan cuti orang lain: ditolak", ditolak(lambda: A.batalkan_cuti(budi, nomor_cuti=ayu.id)))
+lampau = env["hr.leave"].search([("employee_id.name", "=", "Budi Santoso"), ("state", "=", "validate"),
+                                 ("request_date_to", "<", "2026-11-30")], limit=1)
+cek("membatalkan cuti yang sudah lewat: ditolak", ditolak(lambda: A.batalkan_cuti(budi, nomor_cuti=lampau.id)))
+env.invalidate_all()
+budi["hr.agent.usulan"].browse(hasil["usulan_id"]).jalankan()
+env.invalidate_all()
+cek("konfirmasi: pengajuan Budi yang menunggu ditarik (kontrol positif)", not budi_cuti.exists())
+
+sinta_cuti = env["hr.leave"].search([("employee_id.name", "=", "Sinta Maharani"), ("state", "=", "validate"),
+                                     ("request_date_from", ">=", "2026-11-30")], limit=1)
+env.invalidate_all()
+hasil = A.batalkan_cuti(sinta, nomor_cuti=sinta_cuti.id)
+sinta["hr.agent.usulan"].browse(hasil["usulan_id"]).jalankan()
+env.invalidate_all()
+cek("konfirmasi: cuti Sinta yang sudah disetujui dibatalkan lewat jalur cancel Odoo", sinta_cuti.state == "cancel")
+
+alat_putuskan = next(a for a in A.daftar_alat(rina, "gemini") if a.nama == "putuskan_cuti")
+bersih, _ = L.validasi_argumen(alat_putuskan, {"nomor_cuti": "9", "keputusan": "setujui"})
+bersih2, _ = L.validasi_argumen(alat_putuskan, {"nomor_cuti": 9.0, "keputusan": "setujui"})
+galat = [L.validasi_argumen(alat_putuskan, {"nomor_cuti": x, "keputusan": "setujui"})[1] for x in ("abc", -1, True, 9.5)]
+cek("validasi: nomor_cuti '9' dan 9.0 dinormalkan menjadi 9", bersih["nomor_cuti"] == 9 and bersih2["nomor_cuti"] == 9)
+cek("validasi: nomor_cuti bukan bilangan bulat positif ditolak", all(galat), str(galat))
+
 # Penanda selesai: eval.uji_keamanan menganggap gagal jika baris ini tidak tercetak.
 print("-- SELESAI --")
 env.cr.rollback()

@@ -33,8 +33,8 @@ Sebuah fitur baru dianggap selesai jika:
 | Item | Untuk | Tingkat | PJ | Status |
 |---|---|---|---|---|
 | **Text-to-SQL khusus Tim HR**: view analitik read-only di PostgreSQL, role database read-only, pengaman AST (sqlglot), hanya untuk grup HR. Contoh: "tren cuti per departemen", "rata-rata masa kerja" | HR | Sulit | ryanmhildan | ✅ |
-| `batalkan_cuti`: membatalkan pengajuan sendiri yang belum disetujui, lewat usulan + Konfirmasi | Karyawan | Sedang | | ⬜ |
-| Persetujuan manajer: "cuti tim yang menunggu persetujuan saya", lalu setujui/tolak lewat kartu Konfirmasi | Manajer | Sedang–sulit | | ⬜ |
+| `batalkan_cuti`: membatalkan pengajuan sendiri (menarik yang belum diputuskan, membatalkan yang sudah disetujui dan belum dimulai), lewat usulan + Konfirmasi | Karyawan | Sedang | ryanmhildan | ✅ |
+| Persetujuan manajer: "cuti tim yang menunggu persetujuan saya", lalu setujui/tolak lewat kartu Konfirmasi | Manajer | Sedang–sulit | ryanmhildan | ✅ |
 | Audit log: siapa bertanya apa, tool yang dipanggil dan statusnya, usulan yang dikonfirmasi atau dibatalkan. Hanya terbaca HR Manager | HR, auditor | Sedang | | ⬜ |
 | Pengingat cuti hangus: sisa carry-over yang harus dipakai sebelum 31 Maret | Karyawan | Mudah | | ⬜ |
 | CI GitHub Actions: Odoo + seed + `eval.uji_keamanan` + eval retrieval di setiap PR, dijadikan *required status check* | Tim | Sedang | ryanmhildan | ✅ |

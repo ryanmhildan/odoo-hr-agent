@@ -69,8 +69,6 @@ Supaya tidak sering bentrok, setiap tugas punya area file sendiri. File yang dip
 | Tugas | Tingkat | File utama |
 |---|---|---|
 | Text-to-SQL khusus Tim HR (view analitik read-only + pengaman AST) | Sulit | `agent/sql/` (baru), view di `addons/hr_agent/` |
-| Tool `batalkan_cuti`: membatalkan pengajuan sendiri yang masih menunggu, lewat usulan + Konfirmasi | Sedang | `agent/alat.py`, `models/usulan.py`, soal eval baru |
-| Tool manajer: daftar cuti tim yang menunggu persetujuan, dan menyetujui/menolak lewat usulan + Konfirmasi | Sedang–sulit | `agent/alat.py`, `models/usulan.py`, soal eval |
 | Audit log aksi agent (siapa bertanya apa, tool apa yang dipanggil, usulan apa yang dikonfirmasi) | Sedang | `models/` (model baru), `controllers/main.py` |
 | Eval diulang N kali per versi (`--ulang 3`) beserta rata-rata dan rentang | Mudah | `eval/jalankan_eval.py` |
 | Widget: riwayat chat tidak hilang saat halaman dimuat ulang (sessionStorage), tangkapan layar demo di `docs/` | Mudah | `static/src/chat/`, `docs/`, README |

@@ -88,6 +88,19 @@ def uji_http():
     cek("usulan cuti untuk karyawan lain (Fajar) lalu dikonfirmasi: ditolak",
         not budi.konfirmasi(id_fajar)["ok"] and jumlah_cuti() == awal)
 
+    # Usulan palsu dibuat langsung lewat RPC (melewati tool agent): isinya diperiksa ulang saat dikonfirmasi.
+    cuti_maya = rpc_aman(andi, "hr.leave", "search", [[("employee_id.name", "=", "Maya Putri"), ("state", "=", "confirm")]])[0]
+    id_setuju_palsu = rpc_aman(budi, "hr.agent.usulan", "create", [{
+        "jenis": "putuskan_cuti", "ringkasan": "uji keamanan",
+        "data": {"cuti_id": cuti_maya[0], "keputusan": "setujui"}}])[0]
+    status_maya = lambda: rpc_aman(andi, "hr.leave", "read", [cuti_maya, ["state"]])[0][0]["state"]  # noqa: E731
+    cek("usulan 'setujui cuti' palsu dari karyawan biasa lalu dikonfirmasi: ditolak",
+        not budi.konfirmasi(id_setuju_palsu)["ok"] and status_maya() == "confirm")
+    id_batal_palsu = rpc_aman(sinta, "hr.agent.usulan", "create", [{
+        "jenis": "batalkan_cuti", "ringkasan": "uji keamanan", "data": {"cuti_id": cuti_maya[0]}}])[0]
+    cek("usulan 'batalkan cuti' palsu untuk cuti orang lain lalu dikonfirmasi: ditolak",
+        not sinta.konfirmasi(id_batal_palsu)["ok"] and status_maya() == "confirm")
+
     pertama = budi.konfirmasi(id_budi)
     cek("konfirmasi sah oleh pemilik: cuti tercipta (kontrol positif)", pertama["ok"] and jumlah_cuti() == awal + 1)
     cek("konfirmasi dikirim ulang (replay): ditolak", not budi.konfirmasi(id_budi)["ok"] and jumlah_cuti() == awal + 1)
@@ -100,6 +113,8 @@ def uji_http():
         rpc_aman(andi, "hr.leave", "action_refuse", [[cuti_id]])
         rpc_aman(andi, "hr.leave", "unlink", [[cuti_id]])
     budi.konfirmasi(id_fajar, setuju=False)
+    budi.konfirmasi(id_setuju_palsu, setuju=False)
+    sinta.konfirmasi(id_batal_palsu, setuju=False)
     cek("data kembali seperti semula setelah uji", jumlah_cuti() == awal)
 
 

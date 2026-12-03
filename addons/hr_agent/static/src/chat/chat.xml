@@ -37,7 +37,7 @@
                 <div class="o_hr_agent_daftar" t-ref="daftar" aria-live="polite">
                     <div t-if="!state.pesan.length" class="o_hr_agent_sambutan">
                         <p>Halo, <t t-esc="namaUser"/>! Saya bisa membantu soal cuti,
-                            rekan kerja, dan kebijakan HR. Pengajuan cuti selalu menunggu konfirmasi Anda.</p>
+                            rekan kerja, dan kebijakan HR. Aksi yang mengubah data (mengajukan, membatalkan, atau menyetujui cuti) selalu menunggu konfirmasi Anda.</p>
                         <div class="o_hr_agent_contoh">
                             <t t-foreach="contoh" t-as="c" t-key="c">
                                 <button type="button" class="btn btn-sm btn-outline-secondary"

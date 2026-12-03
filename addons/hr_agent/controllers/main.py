@@ -99,8 +99,7 @@ class HrAgentController(http.Controller):
             with env.cr.savepoint():
                 if setuju:
                     hasil = usulan.jalankan()
-                    return {"ok": True, "pesan": f"Pengajuan cuti terkirim ({hasil['jumlah_hari']:g} hari, "
-                                                 f"status: {hasil['status']}).", "hasil": hasil}
+                    return {"ok": True, "pesan": hasil["pesan"], "hasil": hasil}
                 usulan.batalkan()
                 return {"ok": True, "pesan": "Usulan dibatalkan. Tidak ada data yang diubah."}
         except AccessError:
