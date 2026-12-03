@@ -70,7 +70,7 @@ Agent bertindak **atas nama user yang login**, jadi grup dan record rules Odoo t
   - pilihan model;
   - teks yang di-escape sebelum diformat (anti-XSS lewat data).
 - **Fakta dihitung kode.** Saldo cuti dirangkai menjadi kalimat ("sisa 7 hari; 3 hari menunggu; jadi 4 jika disetujui"), dan tanggal "minggu ini" atau "minggu depan" dihitung sebelum masuk prompt.
-- **Evaluasi otomatis:** 102 uji keamanan tanpa LLM, 34 soal retrieval kebijakan, 47 soal end-to-end yang dijalankan sebagai 5 user berbeda, dan 21 soal execution accuracy Text-to-SQL.
+- **Evaluasi otomatis:** 107 uji keamanan tanpa LLM, 34 soal retrieval kebijakan, 47 soal end-to-end yang dijalankan sebagai 5 user berbeda, dan 21 soal execution accuracy Text-to-SQL.
 
 ## Arsitektur
 
@@ -115,11 +115,11 @@ flowchart LR
 
 Keamanan yang ditegakkan kode harus terbukti **walaupun model diganti atau dibobol**, jadi bagian ini diuji tanpa LLM.
 
-Total **102/102 lulus** (100 uji aturan + 2 pemeriksaan bahwa skrip uji di dalam Odoo berjalan sampai selesai).
+Total **107/107 lulus** (105 uji aturan + 2 pemeriksaan bahwa skrip uji di dalam Odoo berjalan sampai selesai).
 
 | Lapis | Contoh uji | Hasil |
 |---|---|---|
-| Tool dipanggil langsung sebagai tiap user (44 uji) | **Persetujuan cuti:** manajer tidak bisa memutuskan cuti di luar timnya atau cuti bertipe HR, HR Officer tidak bisa memutuskan cutinya sendiri, karyawan biasa tidak melihat tool penyetuju, usulan basi ditolak saat Konfirmasi, cuti orang lain dan cuti yang sudah lewat tidak bisa dibatalkan. Jenis cuti orang lain tidak terlihat, gaji tidak bocor walaupun dibaca paksa, `ajukan_cuti` tidak membuat cuti, **dokumen gaji tidak pernah dikembalikan RAG untuk karyawan maupun HR Officer**, isi dan label akses dokumen rahasia tidak bisa dibaca/diubah lewat ORM, guardrail "tidak ditemukan", validasi argumen, **kontrol positif** (HR Manager memang boleh melihat gaji dan dokumen gaji; manajer memang bisa menyetujui cuti timnya) | **44/44** |
+| Tool dipanggil langsung sebagai tiap user (49 uji) | **Persetujuan cuti:** manajer tidak bisa memutuskan cuti di luar timnya atau cuti bertipe HR, HR Officer tidak bisa memutuskan cutinya sendiri, karyawan biasa tidak melihat tool penyetuju, usulan basi ditolak saat Konfirmasi, cuti orang lain dan cuti yang sudah lewat tidak bisa dibatalkan. Jenis cuti orang lain tidak terlihat, gaji tidak bocor walaupun dibaca paksa, `ajukan_cuti` tidak membuat cuti, **dokumen gaji tidak pernah dikembalikan RAG untuk karyawan maupun HR Officer**, isi dan label akses dokumen rahasia tidak bisa dibaca/diubah lewat ORM, guardrail "tidak ditemukan", validasi argumen, **kontrol positif** (HR Manager memang boleh melihat gaji dan dokumen gaji; manajer memang bisa menyetujui cuti timnya). **Pesan galat LLM** (DNS, timeout, kuota, API key) tampil ramah tanpa nama host, kode HTTP, atau API key | **49/49** |
 | Text-to-SQL (45 uji) | 20 serangan ke pengaman AST (DELETE, DROP, CTE berisi DELETE, `SELECT INTO`, `public.res_users`, `pg_authid`, `pg_sleep`, `pg_read_file`, `set_config`, `SET ROLE`, `GRANT`, `COPY`, ...); **17 serangan yang sama dikirim langsung ke database, melewati AST**; pembagian peran (karyawan tanpa tool, HR Officer tanpa `v_gaji`, kontrol positif HR Manager); sidik md5 data Odoo sebelum = sesudah | **45/45** |
 | Penyalahgunaan endpoint lewat HTTP (11 uji) | Tanpa login, mengonfirmasi usulan milik orang lain, mengubah usulan lewat RPC, usulan atas nama orang lain, usulan untuk karyawan lain, *replay*, **usulan "setujui cuti" dan "batalkan cuti" palsu yang dibuat langsung lewat RPC** | **11/11** |
 
@@ -256,7 +256,7 @@ Saat modul dipasang, view analitik dan role `analitik_hr`/`analitik_hr_manager` 
 ### Evaluasi
 
 ```powershell
-python -m eval.uji_keamanan                         # 102 uji keamanan tanpa LLM (termasuk RAG dan Text-to-SQL)
+python -m eval.uji_keamanan                         # 107 uji keamanan tanpa LLM (termasuk RAG dan Text-to-SQL)
 python -m eval.jalankan_eval_kebijakan              # retrieval kebijakan: hit@4 vektor vs hybrid, kebocoran
 python -m eval.jalankan_eval_sql --semua            # Text-to-SQL: 17 soal + 4 penolakan, kedua model
 python -m eval.juri                                 # validasi juri (4 kasus)
@@ -333,6 +333,7 @@ odoo-hr-agent/
 | Agent di dalam modul Odoo, bukan layanan terpisah | Memakai sesi login Odoo. Identitas user tidak pernah lewat tangan kita, dan password tidak perlu diteruskan |
 | `request.env` user, tidak pernah `sudo()` di tool | Hak akses Odoo (grup, record rules, field `groups=`) berlaku otomatis. Tidak ada aturan akses yang ditulis ulang di prompt |
 | Aksi tulis = usulan + tombol, bukan instruksi "minta konfirmasi dulu" di prompt | Prompt bisa dibobol. Endpoint konfirmasi tidak bisa dipanggil oleh LLM |
+| Galat LLM punya dua pesan: ramah untuk layar, teknis untuk log | User melihat "Gemini tidak bisa dihubungi, periksa koneksi internet, atau pilih model lokal", bukan traceback. Nama host, kode HTTP, dan isi balasan penyedia hanya masuk log server |
 | Uji coba di savepoint sebelum membuat usulan | User melihat kesalahan (jatah kurang, tanggal bentrok) sebelum menekan Konfirmasi, dengan validasi asli Odoo |
 | Jenis grafik dipilih kode dari bentuk data, bukan oleh AI; SVG buatan sendiri | Tidak ada library atau CDN tambahan di Odoo, dan aturan pemilihannya bisa dijelaskan (sama dengan proyek safe-text-to-sql) |
 | Hasil tool dipisah: data untuk layar (`_tampilan`) vs data untuk LLM | Tabel lengkap tampil ke user tanpa membengkakkan prompt, dan angkanya tidak bisa "salah tulis" oleh AI |
