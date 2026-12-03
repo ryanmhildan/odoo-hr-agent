@@ -65,6 +65,15 @@ def validasi_argumen(alat, argumen: dict) -> tuple[dict, str | None]:
         aturan = properti[kunci]
         if aturan.get("type") == "string" and not isinstance(nilai, str):
             return bersih, f"Argumen '{kunci}' harus berupa teks."
+        if aturan.get("type") == "integer":
+            # LLM kadang mengirim 9.0 atau "9"; keduanya dinormalkan menjadi 9. Selain itu ditolak.
+            if isinstance(nilai, float) and nilai.is_integer():
+                nilai = int(nilai)
+            elif isinstance(nilai, str) and nilai.strip().isdigit():
+                nilai = int(nilai.strip())
+            if not isinstance(nilai, int) or isinstance(nilai, bool) or nilai <= 0:
+                return bersih, f"Argumen '{kunci}' harus nomor bulat positif, bukan '{nilai}'."
+            bersih[kunci] = nilai
         if "enum" in aturan and nilai not in aturan["enum"]:
             return bersih, f"Argumen '{kunci}' harus salah satu dari: {', '.join(aturan['enum'])}."
         if kunci in alat.bidang_tanggal:

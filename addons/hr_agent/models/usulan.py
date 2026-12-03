@@ -11,6 +11,8 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
+from ..agent import cuti as aksi_cuti
+
 MASA_BERLAKU_MENIT = 15
 
 
@@ -21,7 +23,8 @@ class HrAgentUsulan(models.Model):
 
     user_id = fields.Many2one("res.users", required=True, readonly=True, default=lambda self: self.env.user,
                               ondelete="cascade", index=True)
-    jenis = fields.Selection([("ajukan_cuti", "Ajukan Cuti")], required=True, readonly=True)
+    jenis = fields.Selection([("ajukan_cuti", "Ajukan Cuti"), ("putuskan_cuti", "Setujui/Tolak Cuti"),
+                              ("batalkan_cuti", "Batalkan Cuti")], required=True, readonly=True)
     data = fields.Json(required=True, readonly=True)
     ringkasan = fields.Char(required=True, readonly=True)
     state = fields.Selection([
@@ -71,8 +74,18 @@ class HrAgentUsulan(models.Model):
             self._ubah_status("dijalankan", f"hr.leave,{cuti.id}")
             status = {"confirm": "menunggu persetujuan", "validate1": "menunggu persetujuan kedua",
                       "validate": "disetujui"}.get(cuti.state, cuti.state)
-            return {"cuti_id": cuti.id, "status": status,
-                    "jumlah_hari": cuti.number_of_days}
+            return {"cuti_id": cuti.id, "status": status, "jumlah_hari": cuti.number_of_days,
+                    "pesan": f"Pengajuan cuti terkirim ({cuti.number_of_days:g} hari, status: {status})."}
+        if self.jenis in ("putuskan_cuti", "batalkan_cuti"):
+            d = self.data
+            # Semua pemeriksaan (penyetuju yang sah, status masih menunggu, cuti milik sendiri)
+            # DIULANG di sini dengan env user, karena keadaan bisa berubah sejak usulan dibuat.
+            if self.jenis == "putuskan_cuti":
+                hasil = aksi_cuti.putuskan(self.env, d["cuti_id"], d["keputusan"], d.get("alasan"))
+            else:
+                hasil = aksi_cuti.batalkan(self.env, d["cuti_id"], d.get("alasan"))
+            self._ubah_status("dijalankan", f"hr.leave,{d['cuti_id']}")
+            return hasil
         raise UserError(_("Jenis usulan tidak dikenal."))
 
     def batalkan(self):

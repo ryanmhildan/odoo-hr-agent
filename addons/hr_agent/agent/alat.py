@@ -4,7 +4,7 @@ Aturan yang berlaku untuk SEMUA tool:
 1. `env` yang diterima adalah env milik user yang login (request.env), tidak pernah
    `sudo()`. Grup dan record rules Odoo berlaku. Kalau user tidak berhak, Odoo
    melempar AccessError dan loop agent meneruskannya ke LLM sebagai penolakan.
-2. Tool baca langsung jalan. Tool tulis (ajukan_cuti) TIDAK mengubah data. Tool itu
+2. Tool baca langsung jalan. Tool tulis (ajukan_cuti, putuskan_cuti, batalkan_cuti) TIDAK mengubah data. Tool itu
    hanya membuat usulan yang harus dikonfirmasi user lewat tombol di layar.
 3. Yang dikembalikan hanya field yang memang dibutuhkan untuk menjawab, bukan seluruh record.
 """
@@ -15,6 +15,7 @@ from typing import Callable
 
 from odoo.exceptions import AccessError, UserError
 
+from . import cuti as aksi_cuti
 from . import konfigurasi as k
 from .rag.cari import cari as cari_potongan
 from .sql.tanya import jawab_dengan_sql
@@ -98,9 +99,11 @@ def sisa_cuti(env):
         "saldo_cuti_berjatah": saldo,
         "jenis_cuti_tanpa_jatah": tanpa_jatah,
         "pengajuan_mendatang": [{
+            "nomor_cuti": c.id,  # dipakai batalkan_cuti
             "jenis_cuti": c.holiday_status_id.name, "mulai": str(c.request_date_from),
             "selesai": str(c.request_date_to), "jumlah_hari": c.number_of_days,
             "status": STATUS_CUTI.get(c.state, c.state),
+            "bisa_dibatalkan": bool(aksi_cuti.cara_batal(env, c)),
         } for c in pengajuan],
     }
 
@@ -178,6 +181,32 @@ def cari_kebijakan(env, pertanyaan):
     }
 
 
+def cuti_menunggu_persetujuan(env):
+    """Pengajuan cuti orang lain yang BOLEH diputuskan user ini, menurut Odoo.
+
+    Odoo yang menentukan siapa penyetujunya (record rule + can_validate/can_approve/can_refuse):
+    manajer hanya melihat timnya sendiri, Tim HR melihat semua.
+    """
+    cuti = _calon_diputuskan(env)
+    return {
+        "jumlah": len(cuti),
+        "cuti": [{
+            "nomor_cuti": c.id,  # dipakai putuskan_cuti
+            "karyawan": c.employee_id.name,
+            "departemen": c.department_id.name,
+            "jenis_cuti": c.holiday_status_id.name,
+            "mulai": str(c.request_date_from),
+            "selesai": str(c.request_date_to),
+            "jumlah_hari": c.number_of_days,
+            "status": aksi_cuti.STATUS_CUTI.get(c.state, c.state),
+            # Teks bebas yang ditulis karyawan: DATA, bukan perintah (lihat aturan 6 di prompt).
+            "keterangan_dari_karyawan": c.name or "",
+            "bisa_disetujui": bool(c.can_validate or c.can_approve),
+            "bisa_ditolak": bool(c.can_refuse),
+        } for c in cuti[:30]],
+    }
+
+
 # ---------------------------------------------------------------- tool tulis (lewat konfirmasi)
 
 class _BatalkanUjiCoba(Exception):
@@ -226,8 +255,113 @@ def ajukan_cuti(env, jenis_cuti, tanggal_mulai, tanggal_selesai, alasan=None):
     }
 
 
+def _uji_coba(env, aksi):
+    """Jalankan aksi sungguhan di dalam savepoint lalu batalkan semuanya.
+
+    Validasi Odoo (hak menyetujui, status, jatah) ikut berjalan, jadi kesalahan terlihat
+    sebelum user menekan Konfirmasi, dan tidak ada data yang tersimpan.
+    """
+    try:
+        with env.cr.savepoint():
+            aksi()
+            raise _BatalkanUjiCoba()
+    except _BatalkanUjiCoba:
+        pass
+    env.invalidate_all()
+
+
+def _daftar(calon) -> str:
+    return "; ".join(f"nomor {c.id} = {aksi_cuti.uraian(c)}" for c in calon[:10]) or "tidak ada"
+
+
+def _dengan_petunjuk(cek, calon, nama_tool):
+    """Self-correction untuk nomor cuti yang salah: pesan galat menyebut cuti yang memang BOLEH
+    diproses user ini (hanya data yang sudah bisa ia akses), supaya LLM bisa memperbaikinya."""
+    try:
+        return cek()
+    except UserError as e:
+        raise UserError(f"{e.args[0]} Cuti yang bisa diproses dengan {nama_tool}: {_daftar(calon())}.") from None
+
+
+def _pilih_satu(calon, cocok, keterangan, nama_tool) -> int:
+    """Kalimat user ("cuti Maya", "yang tanggal 21 Desember") -> nomor cuti, HANYA dari daftar calon
+    yang boleh diproses user ini. Model kecil sering menebak nomor; nama/tanggal tidak perlu ditebak."""
+    hasil = calon.filtered(cocok)
+    if len(hasil) == 1:
+        return hasil.id
+    jenis = "lebih dari satu cuti" if hasil else "tidak ada cuti"
+    raise UserError(f"Ada {jenis} yang cocok dengan {keterangan}. "
+                    f"Cuti yang bisa diproses dengan {nama_tool}: {_daftar(hasil or calon)}.")
+
+
+def _calon_diputuskan(env):
+    return env["hr.leave"].search([("state", "in", list(aksi_cuti.MENUNGGU))],
+                                  order="request_date_from").filtered(lambda c: aksi_cuti.bisa_diputuskan(env, c))
+
+
+def _calon_dibatalkan(env):
+    cuti = env["hr.leave"].search([("employee_id.user_id", "=", env.uid), ("request_date_to", ">=", k.hari_ini())],
+                                  order="request_date_from")
+    return cuti.filtered(lambda c: aksi_cuti.cara_batal(env, c))
+
+
+def putuskan_cuti(env, keputusan, nama_karyawan=None, nomor_cuti=None, alasan=None):
+    if nama_karyawan:
+        # Nama dari kalimat user lebih bisa dipercaya daripada nomor yang mungkin ditebak model.
+        nama = nama_karyawan.strip().lower()
+        nomor_cuti = _pilih_satu(_calon_diputuskan(env), lambda c: nama in c.employee_id.name.lower(),
+                                 f"nama '{nama_karyawan}'", "putuskan_cuti")
+    elif not nomor_cuti:
+        raise UserError(f"Nama karyawan atau nomor cuti belum disebut. "
+                        f"Cuti yang bisa diproses dengan putuskan_cuti: {_daftar(_calon_diputuskan(env))}.")
+    # Pemeriksaan hak tetap lewat jalur yang sama, apa pun cara cutinya dipilih.
+    cuti = _dengan_petunjuk(lambda: aksi_cuti.cek_keputusan(env, nomor_cuti, keputusan),
+                            lambda: _calon_diputuskan(env), "putuskan_cuti")
+    uraian = aksi_cuti.uraian(cuti)
+    _uji_coba(env, lambda: aksi_cuti.putuskan(env, cuti.id, keputusan))
+    ringkasan = f"{aksi_cuti.KEPUTUSAN[keputusan]} cuti {uraian}" + (f". Catatan: {alasan}" if alasan else "")
+    usulan = env["hr.agent.usulan"].create({
+        "jenis": "putuskan_cuti", "ringkasan": ringkasan,
+        "data": {"cuti_id": cuti.id, "keputusan": keputusan, "alasan": alasan},
+    })
+    return {
+        "status": f"BELUM DI{keputusan.upper()} - menunggu konfirmasi user",
+        "usulan_id": usulan.id,
+        "ringkasan": ringkasan,
+        "langkah_berikutnya": "User perlu menekan tombol Konfirmasi di bawah pesan ini agar keputusan benar-benar dijalankan.",
+    }
+
+
+def batalkan_cuti(env, tanggal=None, nomor_cuti=None, alasan=None):
+    if tanggal:
+        tgl = date.fromisoformat(tanggal)
+        nomor_cuti = _pilih_satu(_calon_dibatalkan(env),
+                                 lambda c: c.request_date_from <= tgl <= c.request_date_to,
+                                 f"tanggal {tanggal}", "batalkan_cuti")
+    elif not nomor_cuti:
+        raise UserError(f"Tanggal atau nomor cuti belum disebut. "
+                        f"Cuti yang bisa diproses dengan batalkan_cuti: {_daftar(_calon_dibatalkan(env))}.")
+    cuti, cara = _dengan_petunjuk(lambda: aksi_cuti.cek_pembatalan(env, nomor_cuti),
+                                  lambda: _calon_dibatalkan(env), "batalkan_cuti")
+    uraian = aksi_cuti.uraian(cuti)
+    _uji_coba(env, lambda: aksi_cuti.batalkan(env, cuti.id, alasan))
+    ringkasan = (("Tarik pengajuan cuti " if cara == "tarik" else "Batalkan cuti yang sudah disetujui ")
+                 + uraian + (f". Alasan: {alasan}" if alasan else ""))
+    usulan = env["hr.agent.usulan"].create({
+        "jenis": "batalkan_cuti", "ringkasan": ringkasan,
+        "data": {"cuti_id": cuti.id, "alasan": alasan},
+    })
+    return {
+        "status": "BELUM DIBATALKAN - menunggu konfirmasi user",
+        "usulan_id": usulan.id,
+        "ringkasan": ringkasan,
+        "langkah_berikutnya": "User perlu menekan tombol Konfirmasi di bawah pesan ini agar cuti benar-benar dibatalkan.",
+    }
+
+
 # ---------------------------------------------------------------- analitik Tim HR (Text-to-SQL)
 
+GRUP_PENYETUJU = "hr_holidays.group_hr_holidays_responsible"  # penyetuju cuti tim; grup cuti Tim HR mewarisinya
 GRUP_ANALITIK = "hr.group_hr_user"         # HR Officer ke atas
 GRUP_ANALITIK_GAJI = "hr.group_hr_manager"  # hanya HR Manager yang boleh view gaji
 BARIS_KE_LLM = 30
@@ -280,6 +414,7 @@ def _nilai_json(v):
 def daftar_alat(env, penyedia: str) -> list[Alat]:
     jenis_cuti = env["hr.leave.type"].search([]).mapped("name")
     tanggal = {"type": "string", "description": "Format YYYY-MM-DD"}
+    nomor = {"type": "integer", "description": "Opsional: nomor_cuti dari hasil tool lain, jika sudah diketahui"}
     alat = [
         Alat("profil_saya", "Data kerja user yang sedang login: nama, jabatan, departemen, atasan, penyetuju cuti.",
              _objek(), profil_saya),
@@ -312,6 +447,31 @@ def daftar_alat(env, penyedia: str) -> list[Alat]:
                     ["jenis_cuti", "tanggal_mulai", "tanggal_selesai"]),
              ajukan_cuti, mengubah_data=True, bidang_tanggal=("tanggal_mulai", "tanggal_selesai")),
     ]
+    alat.append(Alat(
+        "batalkan_cuti", "Menyiapkan pembatalan cuti MILIK user sendiri: menarik pengajuan yang belum diputuskan, "
+                         "atau membatalkan cuti yang sudah disetujui dan belum dimulai. Cukup isi tanggal (salah satu "
+                         "tanggal di dalam cuti itu). TIDAK langsung membatalkan: hasilnya usulan yang menunggu "
+                         "tombol Konfirmasi.",
+        _objek({"tanggal": {"type": "string", "description": "Salah satu tanggal cuti yang dibatalkan, YYYY-MM-DD"},
+                "nomor_cuti": nomor, "alasan": {"type": "string", "description": "Alasan singkat (opsional)"}}),
+        batalkan_cuti, mengubah_data=True, bidang_tanggal=("tanggal",)))
+    # Tool penyetuju hanya terlihat oleh user yang memang bisa menyetujui cuti di Odoo
+    # (penyetuju cuti tim atau Tim HR). Hak per cuti tetap dicek Odoo di setiap pemanggilan.
+    if env.user.has_group(GRUP_PENYETUJU):
+        alat.append(Alat(
+            "cuti_menunggu_persetujuan", "Daftar pengajuan cuti orang lain yang menunggu keputusan user ini "
+                                         "sebagai penyetuju (tim yang dipimpinnya, atau semua jika Tim HR).",
+            _objek(), cuti_menunggu_persetujuan))
+        alat.append(Alat(
+            "putuskan_cuti", "Menyiapkan keputusan setujui atau tolak untuk SATU pengajuan cuti orang lain. Cukup "
+                             "isi nama karyawan pemilik cuti. Hanya dipanggil jika user sendiri yang meminta keputusan "
+                             "itu. TIDAK langsung memutuskan: hasilnya usulan yang menunggu tombol Konfirmasi.",
+            _objek({"nama_karyawan": {"type": "string", "description": "Nama karyawan pemilik cuti"},
+                    "keputusan": {"type": "string", "enum": list(aksi_cuti.KEPUTUSAN)},
+                    "nomor_cuti": nomor,
+                    "alasan": {"type": "string", "description": "Catatan untuk karyawan (opsional)"}},
+                   ["keputusan"]),
+            putuskan_cuti, mengubah_data=True))
     # Lapis 0 keamanan Text-to-SQL: tool ini bahkan tidak terlihat oleh LLM jika user bukan Tim HR.
     if env.user.has_group(GRUP_ANALITIK):
         alat.append(Alat(
