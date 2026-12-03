@@ -74,8 +74,10 @@ class HrAgentController(http.Controller):
             hasil = jalankan_agent(env, pesan, _bersihkan_riwayat(riwayat), penyedia,
                                    daftar_alat(env, penyedia), system)
         except GalatLLM as e:
-            _logger.warning("HR Agent: %s", e)
-            return {"galat": str(e)}
+            # Detail teknis (host, kode HTTP, isi balasan) hanya ke log server.
+            # Browser hanya menerima kalimat ramah dan kategori galatnya.
+            _logger.warning("HR Agent (%s, %s): %s", penyedia, e.kode, e)
+            return {"galat": e.pesan_user, "kode_galat": e.kode}
 
         data = hasil.sebagai_dict()
         # Kartu konfirmasi dibuat dari record usulan di database, bukan dari teks LLM,

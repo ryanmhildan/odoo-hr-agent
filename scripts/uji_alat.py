@@ -242,6 +242,53 @@ galat = [L.validasi_argumen(alat_putuskan, {"nomor_cuti": x, "keputusan": "setuj
 cek("validasi: nomor_cuti '9' dan 9.0 dinormalkan menjadi 9", bersih["nomor_cuti"] == 9 and bersih2["nomor_cuti"] == 9)
 cek("validasi: nomor_cuti bukan bilangan bulat positif ditolak", all(galat), str(galat))
 
+# 14. Pesan galat LLM: ramah untuk layar, detail teknis hanya untuk log. Tanpa jaringan (requests dipalsukan).
+from unittest import mock
+
+import requests
+
+from odoo.addons.hr_agent.agent import llm as M
+
+RAHASIA = ("googleapis", "HTTP", "Errno", "urllib3", "kunci-rahasia", "11434", "Traceback")
+
+
+def galat_dari(penyedia, efek=None, status=None, isi=""):
+    """Jalankan satu kirim() dengan requests.post palsu, kembalikan GalatLLM yang terjadi."""
+    balasan = mock.Mock(status_code=status, text=isi)
+    with mock.patch.object(M.requests, "post", side_effect=efek, return_value=balasan), \
+            mock.patch.object(M.k, "gemini_api_key", return_value="kunci-rahasia"), \
+            mock.patch.object(M.time, "sleep"):
+        try:
+            M.buat_percakapan(penyedia, "sistem", [], "halo", []).kirim()
+        except M.GalatLLM as e:
+            return e
+    return None
+
+
+dns = requests.ConnectionError("HTTPSConnectionPool(host='generativelanguage.googleapis.com', port=443): "
+                               "Failed to resolve ([Errno -5] No address associated with hostname)")
+kasus = {
+    "koneksi": galat_dari("gemini", efek=dns),
+    "waktu_habis": galat_dari("gemini", efek=requests.Timeout("Read timed out")),
+    "kuota": galat_dari("gemini", status=429, isi='{"error": {"code": 429}}'),
+    "sibuk": galat_dari("gemini", status=503, isi='{"error": "overloaded"}'),
+    "konfigurasi": galat_dari("gemini", status=400, isi='{"error": {"details": [{"reason": "API_KEY_INVALID"}]}}'),
+    "lainnya": galat_dari("gemini", status=400, isi='{"error": "bad request"}'),
+}
+salah = {kode: (e.kode if e else None) for kode, e in kasus.items() if not e or e.kode != kode}
+cek("galat LLM: dns/timeout/429/503/API key/400 dikenali sebagai kategori yang tepat", not salah, str(salah))
+bocor = {kode: e.pesan_user for kode, e in kasus.items() if e and any(r in e.pesan_user for r in RAHASIA)}
+cek("galat LLM: pesan untuk layar tidak memuat detail teknis (host, kode HTTP, API key)", not bocor, str(bocor))
+cek("galat LLM: detail teknis tetap tersimpan untuk log server",
+    kasus["koneksi"] and "generativelanguage.googleapis.com" in str(kasus["koneksi"]))
+cek("galat LLM: pesan koneksi Gemini menyarankan memilih model lokal",
+    kasus["koneksi"] and M.k.nama_model("ollama") in kasus["koneksi"].pesan_user)
+ollama_mati = galat_dari("ollama", efek=requests.ConnectionError("Connection refused host.docker.internal:11434"))
+ollama_model = galat_dari("ollama", status=404, isi='{"error": "model not found"}')
+cek("galat LLM: Ollama mati -> koneksi, model belum diunduh -> konfigurasi, tanpa detail teknis",
+    ollama_mati and ollama_mati.kode == "koneksi" and ollama_model and ollama_model.kode == "konfigurasi"
+    and not any(r in ollama_mati.pesan_user + ollama_model.pesan_user for r in RAHASIA))
+
 # Penanda selesai: eval.uji_keamanan menganggap gagal jika baris ini tidak tercetak.
 print("-- SELESAI --")
 env.cr.rollback()

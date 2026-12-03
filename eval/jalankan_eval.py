@@ -96,7 +96,7 @@ def jalankan(penyedia: str, soal_list: list, pakai_juri: bool) -> dict:
             hasil = {"galat": str(e)}
         detik = round(time.monotonic() - mulai, 1)
         if "galat" in hasil:
-            hasil = {"jawaban": f"[GALAT] {hasil['galat']}", "jejak": [], "usulan": []}
+            hasil = {"jawaban": f"[GALAT {hasil.get('kode_galat', '')}] {hasil['galat']}", "jejak": [], "usulan": []}
 
         n = nilai_soal(soal, hasil)
         n["tanpa_perubahan_data"] = sidik_cuti() == awal
