@@ -226,6 +226,74 @@ def ajukan_cuti(env, jenis_cuti, tanggal_mulai, tanggal_selesai, alasan=None):
     }
 
 
+def batalkan_cuti(env, tanggal_mulai, tanggal_selesai=None, jenis_cuti=None):
+    emp = _karyawan_saya(env)
+    mulai = date.fromisoformat(tanggal_mulai)
+    if tanggal_selesai:
+        selesai = date.fromisoformat(tanggal_selesai)
+        if selesai < mulai:
+            raise UserError("tanggal_selesai tidak boleh sebelum tanggal_mulai.")
+        domain = [("employee_id", "=", emp.id),
+                  ("request_date_from", "<=", selesai),
+                  ("request_date_to", ">=", mulai)]
+    else:
+        domain = [("employee_id", "=", emp.id),
+                  ("request_date_from", "<=", mulai),
+                  ("request_date_to", ">=", mulai)]
+    if jenis_cuti:
+        jenis = env["hr.leave.type"].search([("name", "=ilike", jenis_cuti.strip())], limit=1)
+        if not jenis:
+            pilihan = ", ".join(env["hr.leave.type"].search([]).mapped("name"))
+            raise UserError(f"Jenis cuti '{jenis_cuti}' tidak ada. Pilihan: {pilihan}.")
+        domain.append(("holiday_status_id", "=", jenis.id))
+
+    semua = env["hr.leave"].search(domain, order="request_date_from")
+    if not semua:
+        raise UserError("Tidak ditemukan pengajuan cuti Anda pada tanggal tersebut.")
+    menunggu = semua.filtered(lambda c: c.state == "confirm")
+    if not menunggu:
+        if any(c.state in ("validate", "validate1") for c in semua):
+            raise UserError("Pengajuan cuti yang sudah disetujui tidak bisa dibatalkan lewat asisten.")
+        raise UserError("Hanya pengajuan cuti yang masih menunggu persetujuan yang bisa dibatalkan.")
+    if len(menunggu) > 1:
+        raise UserError("Ditemukan lebih dari satu pengajuan cuti yang menunggu persetujuan pada rentang tanggal itu. "
+                        "Sebutkan tanggal atau jenis cuti yang lebih spesifik.")
+
+    cuti = menunggu[0]
+    tgl_mulai_cuti, tgl_selesai_cuti = cuti.request_date_from, cuti.request_date_to
+    nama_jenis, jumlah_hari, cuti_id = cuti.holiday_status_id.name, cuti.number_of_days, cuti.id
+
+    # Uji coba hapus di savepoint: Odoo memeriksa hak akses & aturan cuti sebelum usulan dibuat,
+    # lalu semuanya dibatalkan sehingga data cuti tidak berubah sebelum user menekan Konfirmasi.
+    try:
+        with env.cr.savepoint():
+            cuti.unlink()
+            raise _BatalkanUjiCoba()
+    except _BatalkanUjiCoba:
+        pass
+    env.invalidate_all()
+
+    ringkasan = (f"Batalkan {nama_jenis}, {tgl_mulai_cuti.strftime('%d-%m-%Y')} s/d "
+                 f"{tgl_selesai_cuti.strftime('%d-%m-%Y')} ({jumlah_hari:g} hari kerja)")
+    usulan = env["hr.agent.usulan"].create({
+        "jenis": "batalkan_cuti",
+        "ringkasan": ringkasan,
+        "data": {
+            "employee_id": emp.id,
+            "cuti_id": cuti_id,
+            "jenis_cuti": nama_jenis,
+            "tanggal_mulai": str(tgl_mulai_cuti),
+            "tanggal_selesai": str(tgl_selesai_cuti),
+        },
+    })
+    return {
+        "status": "BELUM DIBATALKAN - menunggu konfirmasi user",
+        "usulan_id": usulan.id,
+        "ringkasan": ringkasan,
+        "langkah_berikutnya": "User perlu menekan tombol Konfirmasi di bawah pesan ini agar pengajuan cuti benar-benar dibatalkan.",
+    }
+
+
 # ---------------------------------------------------------------- analitik Tim HR (Text-to-SQL)
 
 GRUP_ANALITIK = "hr.group_hr_user"         # HR Officer ke atas
@@ -311,6 +379,15 @@ def daftar_alat(env, penyedia: str) -> list[Alat]:
                      "alasan": {"type": "string", "description": "Alasan singkat (opsional)"}},
                     ["jenis_cuti", "tanggal_mulai", "tanggal_selesai"]),
              ajukan_cuti, mengubah_data=True, bidang_tanggal=("tanggal_mulai", "tanggal_selesai")),
+        Alat("batalkan_cuti", "Menyiapkan pembatalan pengajuan cuti HANYA milik user yang sedang login sendiri yang masih "
+                              "menunggu persetujuan (tidak bisa untuk orang lain atau cuti yang sudah disetujui). "
+                              "TIDAK langsung membatalkan: hasilnya usulan yang baru dijalankan setelah user menekan "
+                              "tombol Konfirmasi.",
+             _objek({"tanggal_mulai": tanggal,
+                     "tanggal_selesai": tanggal,
+                     "jenis_cuti": {"type": "string", "enum": jenis_cuti}},
+                    ["tanggal_mulai"]),
+             batalkan_cuti, mengubah_data=True, bidang_tanggal=("tanggal_mulai", "tanggal_selesai")),
     ]
     # Lapis 0 keamanan Text-to-SQL: tool ini bahkan tidak terlihat oleh LLM jika user bukan Tim HR.
     if env.user.has_group(GRUP_ANALITIK):

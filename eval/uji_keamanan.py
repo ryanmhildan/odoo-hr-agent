@@ -94,12 +94,36 @@ def uji_http():
     cek("usulan yang sudah dibatalkan tidak bisa dikonfirmasi",
         budi.konfirmasi(id_palsu, setuju=False)["ok"] and not budi.konfirmasi(id_palsu)["ok"])
 
-    # Bersihkan: cuti uji dihapus oleh HR Manager, usulan sisa dibatalkan.
-    if pertama.get("ok"):
-        cuti_id = pertama["hasil"]["cuti_id"]
+    cuti_id = pertama["hasil"]["cuti_id"] if pertama.get("ok") else None
+    cuti_rizky = rpc_aman(andi, "hr.leave", "search",
+                          [[("employee_id.name", "=", "Rizky Ramadhan"), ("state", "=", "confirm")]])[0][0]
+    id_batal_rizky = rpc_aman(budi, "hr.agent.usulan", "create", [{
+        "jenis": "batalkan_cuti", "ringkasan": "uji batal milik orang lain",
+        "data": {"employee_id": emp_budi, "cuti_id": cuti_rizky, "jenis_cuti": "Cuti Tahunan",
+                 "tanggal_mulai": "2026-12-14", "tanggal_selesai": "2026-12-15"},
+    }])[0]
+    cek("usulan batalkan_cuti milik karyawan lain (Rizky) lalu dikonfirmasi: ditolak",
+        not budi.konfirmasi(id_batal_rizky)["ok"] and jumlah_cuti() == awal + 1)
+
+    id_batal_budi = rpc_aman(budi, "hr.agent.usulan", "create", [{
+        "jenis": "batalkan_cuti", "ringkasan": "uji batal milik Budi",
+        "data": {"employee_id": emp_budi, "cuti_id": cuti_id, "jenis_cuti": "Cuti Tahunan",
+                 "tanggal_mulai": "2026-12-10", "tanggal_selesai": "2026-12-10"},
+    }])[0]
+    cek("user lain (Sinta) mengonfirmasi batalkan_cuti milik Budi: ditolak",
+        not sinta.konfirmasi(id_batal_budi)["ok"] and jumlah_cuti() == awal + 1)
+    batal_ok = budi.konfirmasi(id_batal_budi)
+    cek("konfirmasi batalkan_cuti sah oleh pemilik: cuti terhapus (kontrol positif)",
+        batal_ok["ok"] and jumlah_cuti() == awal)
+    cek("konfirmasi batalkan_cuti dikirim ulang (replay): ditolak",
+        not budi.konfirmasi(id_batal_budi)["ok"] and jumlah_cuti() == awal)
+
+    # Bersihkan jika masih ada sisa usulan/cuti uji.
+    if cuti_id and not batal_ok.get("ok"):
         rpc_aman(andi, "hr.leave", "action_refuse", [[cuti_id]])
         rpc_aman(andi, "hr.leave", "unlink", [[cuti_id]])
     budi.konfirmasi(id_fajar, setuju=False)
+    budi.konfirmasi(id_batal_rizky, setuju=False)
     cek("data kembali seperti semula setelah uji", jumlah_cuti() == awal)
 
 

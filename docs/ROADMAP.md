@@ -33,7 +33,7 @@ Sebuah fitur baru dianggap selesai jika:
 | Item | Untuk | Tingkat | PJ | Status |
 |---|---|---|---|---|
 | **Text-to-SQL khusus Tim HR**: view analitik read-only di PostgreSQL, role database read-only, pengaman AST (sqlglot), hanya untuk grup HR. Contoh: "tren cuti per departemen", "rata-rata masa kerja" | HR | Sulit | ryanmhildan | ✅ |
-| `batalkan_cuti`: membatalkan pengajuan sendiri yang belum disetujui, lewat usulan + Konfirmasi | Karyawan | Sedang | | ⬜ |
+| `batalkan_cuti`: membatalkan pengajuan sendiri yang belum disetujui, lewat usulan + Konfirmasi | Karyawan | Sedang | farrelalghani | ✅ |
 | Persetujuan manajer: "cuti tim yang menunggu persetujuan saya", lalu setujui/tolak lewat kartu Konfirmasi | Manajer | Sedang–sulit | | ⬜ |
 | Audit log: siapa bertanya apa, tool yang dipanggil dan statusnya, usulan yang dikonfirmasi atau dibatalkan. Hanya terbaca HR Manager | HR, auditor | Sedang | | ⬜ |
 | Pengingat cuti hangus: sisa carry-over yang harus dipakai sebelum 31 Maret | Karyawan | Mudah | | ⬜ |

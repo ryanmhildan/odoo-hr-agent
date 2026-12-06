@@ -18,6 +18,7 @@ const NAMA_TOOL = {
     cari_karyawan: "Direktori karyawan",
     cari_kebijakan: "Cari kebijakan HR",
     ajukan_cuti: "Siapkan pengajuan cuti",
+    batalkan_cuti: "Siapkan pembatalan cuti",
 };
 
 const CONTOH_PERTANYAAN = [

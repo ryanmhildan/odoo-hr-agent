@@ -78,6 +78,32 @@ except (UserError, ValidationError):
     cek("ajukan_cuti: tanggal bentrok ditolak tanpa membuat usulan",
         env["hr.agent.usulan"].sudo().search_count([]) == jumlah_usulan)
 
+# 9b. batalkan_cuti: membuat usulan, tidak menghapus cuti; tolak cuti disetujui & milik orang lain
+hasil_batal = A.batalkan_cuti(budi, "2026-12-21")
+cek("batalkan_cuti: membuat usulan, bukan menghapus cuti",
+    bool(hasil_batal.get("usulan_id")) and env["hr.leave"].sudo().search_count([]) == jumlah_cuti_awal)
+usulan_batal = env["hr.agent.usulan"].sudo().browse(hasil_batal["usulan_id"])
+cek("batalkan_cuti: usulan milik user yang login dan untuk karyawannya sendiri",
+    usulan_batal.jenis == "batalkan_cuti" and usulan_batal.user_id == budi.user
+    and usulan_batal.data["employee_id"] == budi.user.employee_id.id)
+cek("batalkan_cuti: ringkasan memuat jumlah hari kerja (3 hari kerja)",
+    "3 hari kerja" in hasil_batal["ringkasan"], hasil_batal["ringkasan"])
+
+jumlah_usulan = env["hr.agent.usulan"].sudo().search_count([])
+try:
+    A.batalkan_cuti(budi, "2026-08-20")
+    cek("batalkan_cuti: cuti yang sudah disetujui ditolak", False, "tidak ada galat")
+except UserError:
+    cek("batalkan_cuti: cuti yang sudah disetujui ditolak tanpa membuat usulan",
+        env["hr.agent.usulan"].sudo().search_count([]) == jumlah_usulan)
+
+try:
+    A.batalkan_cuti(budi, "2026-12-14")
+    cek("batalkan_cuti: cuti milik karyawan lain ditolak", False, "tidak ada galat")
+except UserError:
+    cek("batalkan_cuti: cuti milik karyawan lain ditolak tanpa membuat usulan",
+        env["hr.agent.usulan"].sudo().search_count([]) == jumlah_usulan)
+
 # 10. RAG di dalam Odoo: dokumen rahasia gaji hanya untuk HR Manager (record rule, bukan parameter)
 TANYA_GAJI = "Berapa rentang gaji pokok untuk level Manager?"
 
@@ -124,6 +150,12 @@ bersih, _ = L.validasi_argumen(alat_cuti, {"jenis_cuti": "Cuti Tahunan", "tangga
 cek("validasi: tanggal bukan YYYY-MM-DD ditolak", bool(galat_tgl))
 cek("validasi: jenis cuti di luar daftar ditolak", bool(galat_enum))
 cek("validasi: argumen tak dikenal (employee_id) dibuang", "employee_id" not in bersih)
+
+alat_batal = {a.nama: a for a in A.daftar_alat(budi, "ollama")}["batalkan_cuti"]
+_, galat_tgl_batal = L.validasi_argumen(alat_batal, {"tanggal_mulai": "minggu depan"})
+bersih_batal, _ = L.validasi_argumen(alat_batal, {"tanggal_mulai": "2026-12-21", "employee_id": fajar.id})
+cek("validasi batalkan_cuti: tanggal bukan YYYY-MM-DD ditolak", bool(galat_tgl_batal))
+cek("validasi batalkan_cuti: argumen tak dikenal (employee_id) dibuang", "employee_id" not in bersih_batal)
 
 
 # 12. Data untuk layar (_tampilan) tidak pernah ikut dikirim ke LLM

@@ -21,7 +21,10 @@ class HrAgentUsulan(models.Model):
 
     user_id = fields.Many2one("res.users", required=True, readonly=True, default=lambda self: self.env.user,
                               ondelete="cascade", index=True)
-    jenis = fields.Selection([("ajukan_cuti", "Ajukan Cuti")], required=True, readonly=True)
+    jenis = fields.Selection([
+        ("ajukan_cuti", "Ajukan Cuti"),
+        ("batalkan_cuti", "Batalkan Cuti"),
+    ], required=True, readonly=True)
     data = fields.Json(required=True, readonly=True)
     ringkasan = fields.Char(required=True, readonly=True)
     state = fields.Selection([
@@ -73,6 +76,30 @@ class HrAgentUsulan(models.Model):
                       "validate": "disetujui"}.get(cuti.state, cuti.state)
             return {"cuti_id": cuti.id, "status": status,
                     "jumlah_hari": cuti.number_of_days}
+        if self.jenis == "batalkan_cuti":
+            d = self.data
+            karyawan = self.env.user.employee_id
+            if not karyawan or karyawan.id != d["employee_id"]:
+                raise UserError(_("Pembatalan cuti hanya bisa dijalankan untuk diri sendiri."))
+            # search() memakai env user (tanpa sudo): record rule Odoo tetap berlaku.
+            cuti = self.env["hr.leave"].search([
+                ("id", "=", d["cuti_id"]),
+                ("employee_id", "=", karyawan.id),
+            ])
+            if not cuti:
+                raise UserError(_("Pengajuan cuti tidak ditemukan atau sudah dibatalkan."))
+            if cuti.state != "confirm":
+                raise UserError(_("Hanya pengajuan cuti yang masih menunggu persetujuan yang dapat dibatalkan."))
+            info = {
+                "cuti_id": cuti.id,
+                "jenis_cuti": cuti.holiday_status_id.name,
+                "tanggal_mulai": str(cuti.request_date_from),
+                "tanggal_selesai": str(cuti.request_date_to),
+                "jumlah_hari": cuti.number_of_days,
+            }
+            cuti.unlink()
+            self._ubah_status("dijalankan", f"hr.leave,{info['cuti_id']}")
+            return info
         raise UserError(_("Jenis usulan tidak dikenal."))
 
     def batalkan(self):
